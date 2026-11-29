@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using Ylm.Contracts;
+using Ylm.Contracts.Localization;
 
 namespace Ylm.Agent.Tray;
 
@@ -7,7 +8,7 @@ namespace Ylm.Agent.Tray;
 internal sealed class StatusForm : BentoForm
 {
     private const int W = 400;
-    private readonly Pill _connection = new("Verbinde", Theme.P.Warn);
+    private readonly Pill _connection = new(L.T("Verbinde"), Theme.P.Warn);
     private readonly Label _instance = Txt.Muted("", W - 36);
     private readonly Label _model = Txt.Body("", W - 36, null, Theme.Ui(11f, FontStyle.Bold));
     private readonly Label _serial = Txt.Value("", W - 36);
@@ -20,19 +21,19 @@ internal sealed class StatusForm : BentoForm
 
     public StatusForm()
     {
-        Text = "YubiKey LC Manager – Agent";
+        Text = L.T("YubiKey LC Manager – Agent");
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
         TopMost = true;
         var p = Theme.P;
 
         var stack = new Stack(W);
-        stack.Controls.Add(new Header("Agent", _connection, W));
+        stack.Controls.Add(new Header(L.T("Agent"), _connection, W));
         stack.Controls.Add(_instance);
 
         var key = new Card(p.Green);
         var k = new Stack(W - 36);
-        k.Controls.Add(new Eyebrow("Erkannter Key", p.Green, dot: true));
+        k.Controls.Add(new Eyebrow(L.T("Erkannter Key"), p.Green, dot: true));
         k.Controls.Add(_model);
         k.Controls.Add(_serial);
         k.Controls.Add(_badges);
@@ -41,7 +42,7 @@ internal sealed class StatusForm : BentoForm
 
         stack.Controls.Add(_instruction);
         var o = new Stack(W - 36);
-        o.Controls.Add(new Eyebrow("Vorgang", p.Violet, dot: true));
+        o.Controls.Add(new Eyebrow(L.T("Vorgang"), p.Violet, dot: true));
         o.Controls.Add(_operation);
         o.Controls.Add(_progress);
         _operationCard.Controls.Add(o);
@@ -77,30 +78,30 @@ internal sealed class StatusForm : BentoForm
         SuspendLayout();
         var (text, color, live) = TrayContext.Describe(s.Connection, pipeConnected);
         _connection.Set(text, color, live);
-        _instance.Text = s.ServerUrl is null ? "Nicht gekoppelt" : $"{s.InstanceName} · {s.ServerUrl}{(s.PairedUser is null ? "" : $" · {s.PairedUser}")}";
+        _instance.Text = s.ServerUrl is null ? L.T("Nicht gekoppelt") : $"{s.InstanceName} · {s.ServerUrl}{(s.PairedUser is null ? "" : $" · {s.PairedUser}")}";
 
         foreach (var old in _badges.Controls.Cast<Control>().ToList()) old.Dispose();
         if (s.Key is null)
         {
-            _model.Text = "Kein YubiKey eingesteckt";
+            _model.Text = L.T("Kein YubiKey eingesteckt");
             _model.ForeColor = p.Muted;
-            _serial.Text = "Key einstecken, der Agent erkennt ihn sofort.";
+            _serial.Text = L.T("Key einstecken, der Agent erkennt ihn sofort.");
         }
         else
         {
             _model.Text = s.Key.Model ?? "YubiKey";
             _model.ForeColor = p.Ink;
             _serial.Text = $"SN {s.Key.SerialNumber}  ·  FW {s.Key.FirmwareVersion}";
-            _badges.Controls.Add(new Pill(s.Key.SupportsForcePinChange ? "PIN-Wechsel erzwingbar" : "PIN-Wechsel nicht erzwingbar (FW < 5.7)",
+            _badges.Controls.Add(new Pill(s.Key.SupportsForcePinChange ? L.T("PIN-Wechsel erzwingbar") : L.T("PIN-Wechsel nicht erzwingbar (FW < 5.7)"),
                 s.Key.SupportsForcePinChange ? p.Ok : p.Warn) { Margin = new Padding(0, 4, 6, 0) });
-            if (s.Key.PinIsSet) _badges.Controls.Add(new Pill("PIN gesetzt", p.Cyan) { Margin = new Padding(0, 4, 6, 0) });
+            if (s.Key.PinIsSet) _badges.Controls.Add(new Pill(L.T("PIN gesetzt"), p.Cyan) { Margin = new Padding(0, 4, 6, 0) });
         }
 
         _instruction.Prompt = s.Operation?.Prompt;
         if (s.Operation is { } op)
         {
             _operationCard.Visible = true;
-            _operation.Text = op.Title + (op.Step is { } n && op.Total is { } t ? $"  ·  Schritt {n} von {t}" : "");
+            _operation.Text = op.Title + (op.Step is { } n && op.Total is { } t ? L.F($"  ·  Schritt {n} von {t}") : "");
             // Visible liefert false, solange das Fenster noch nicht angezeigt wird, daher die Bedingung selbst prüfen.
             var hasSteps = op.Step is not null && op.Total is > 0;
             _progress.Visible = hasSteps;
@@ -111,7 +112,7 @@ internal sealed class StatusForm : BentoForm
         {
             _operationCard.Visible = false;
             _lastError.Visible = s.LastError is not null;
-            _lastError.Text = s.LastError is null ? "" : "Letzter Fehler: " + s.LastError;
+            _lastError.Text = s.LastError is null ? "" : L.F($"Letzter Fehler: {s.LastError}");
         }
         ResumeLayout(true);
     }

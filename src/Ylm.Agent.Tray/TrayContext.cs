@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Ylm.Contracts;
+using Ylm.Contracts.Localization;
 
 namespace Ylm.Agent.Tray;
 
@@ -11,9 +12,9 @@ internal sealed class TrayContext : ApplicationContext
     private readonly SynchronizationContext _ui;
     private readonly ToolStripMenuItem _statusItem = new() { Enabled = false };
     private readonly ToolStripMenuItem _keyItem = new() { Enabled = false };
-    private readonly ToolStripMenuItem _openWeb = new("WebGUI öffnen");
-    private readonly ToolStripMenuItem _pair = new("Koppeln …");
-    private readonly ToolStripMenuItem _unpair = new("Kopplung lösen");
+    private readonly ToolStripMenuItem _openWeb = new(L.T("WebGUI öffnen"));
+    private readonly ToolStripMenuItem _pair = new(L.T("Koppeln …"));
+    private readonly ToolStripMenuItem _unpair = new(L.T("Kopplung lösen"));
     private StatusForm _statusForm = new();
     private TrayStatus _status = new();
     private bool _pipeConnected;
@@ -26,10 +27,10 @@ internal sealed class TrayContext : ApplicationContext
 
     private readonly ContextMenuStrip _menu = new();
     private readonly ToolStripMenuItem _versionItem = new() { Enabled = false, Tag = "muted" };
-    private readonly ToolStripMenuItem _showStatus = new("Status anzeigen");
-    private readonly ToolStripMenuItem _settings = new("Einstellungen …");
-    private readonly ToolStripMenuItem _logs = new("Logs öffnen");
-    private readonly ToolStripMenuItem _exit = new("Tray beenden");
+    private readonly ToolStripMenuItem _showStatus = new(L.T("Status anzeigen"));
+    private readonly ToolStripMenuItem _settings = new(L.T("Einstellungen …"));
+    private readonly ToolStripMenuItem _logs = new(L.T("Logs öffnen"));
+    private readonly ToolStripMenuItem _exit = new(L.T("Tray beenden"));
     private readonly bool _preview;
 
     public TrayContext(bool justUpdated = false, bool preview = false)
@@ -37,7 +38,7 @@ internal sealed class TrayContext : ApplicationContext
         _announceUpdate = justUpdated;
         _preview = preview;
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
-        _versionItem.Text = $"Version {typeof(TrayContext).Assembly.GetName().Version?.ToString(3)}";
+        _versionItem.Text = L.F($"Version {typeof(TrayContext).Assembly.GetName().Version?.ToString(3)}");
         _statusItem.Tag = "info";
         _keyItem.Tag = "info";
         _menu.Items.AddRange([_statusItem, _keyItem, new ToolStripSeparator(), _showStatus, _openWeb, _pair, _unpair, _settings, _logs,
@@ -105,14 +106,14 @@ internal sealed class TrayContext : ApplicationContext
     internal static (string Text, Color Color, bool Live) Describe(BackendConnectionState s, bool pipe)
     {
         var p = Theme.P;
-        if (!pipe) return ("Dienst nicht erreichbar", p.Error, false);
+        if (!pipe) return (L.T("Dienst nicht erreichbar"), p.Error, false);
         return s switch
         {
-            BackendConnectionState.Connected => ("Verbunden", p.Ok, true),
-            BackendConnectionState.Connecting => ("Verbinde …", p.Warn, true),
-            BackendConnectionState.Disconnected => ("Getrennt", p.Error, false),
-            BackendConnectionState.Unauthorized => ("Kopplung ungültig – neu koppeln", p.Error, false),
-            _ => ("Nicht gekoppelt", p.Muted, false),
+            BackendConnectionState.Connected => (L.T("Verbunden"), p.Ok, true),
+            BackendConnectionState.Connecting => (L.T("Verbinde …"), p.Warn, true),
+            BackendConnectionState.Disconnected => (L.T("Getrennt"), p.Error, false),
+            BackendConnectionState.Unauthorized => (L.T("Kopplung ungültig – neu koppeln"), p.Error, false),
+            _ => (L.T("Nicht gekoppelt"), p.Muted, false),
         };
     }
 
@@ -141,15 +142,15 @@ internal sealed class TrayContext : ApplicationContext
                 if (!wasUnauthorized && m.Status.Connection == BackendConnectionState.Unauthorized)
                 {
                     _balloonOpensPairing = true;
-                    _icon.ShowBalloonTip(10000, "Agent neu koppeln",
-                        "Der Server kennt diesen Agent nicht mehr. Ohne neue Kopplung gibt es keine Verbindung und keine Updates. Hier klicken zum Koppeln.",
+                    _icon.ShowBalloonTip(10000, L.T("Agent neu koppeln"),
+                        L.T("Der Server kennt diesen Agent nicht mehr. Ohne neue Kopplung gibt es keine Verbindung und keine Updates. Hier klicken zum Koppeln."),
                         ToolTipIcon.Warning);
                     break;
                 }
                 if (_announceUpdate)
                 {
                     _announceUpdate = false;
-                    _icon.ShowBalloonTip(5000, "Agent aktualisiert", $"Der Agent läuft jetzt mit Version {m.Status.AgentVersion}.", ToolTipIcon.Info);
+                    _icon.ShowBalloonTip(5000, L.T("Agent aktualisiert"), L.F($"Der Agent läuft jetzt mit Version {m.Status.AgentVersion}."), ToolTipIcon.Info);
                 }
                 // While the agent is connected the web UI shows every step, so the tray stays quiet (no balloons, no
                 // window popping up). An already open status window is still updated by Render(). Without a server
@@ -157,8 +158,8 @@ internal sealed class TrayContext : ApplicationContext
                 if (Quiet) break;
                 if (m.Status.Key is { } key && key.SerialNumber != previousKey && m.Status.Operation is null)
                 {
-                    var compatible = key.SupportsForcePinChange ? "" : " Hinweis: PIN-Wechsel kann nicht erzwungen werden (Firmware < 5.7).";
-                    _icon.ShowBalloonTip(3000, "YubiKey erkannt", $"{key.Model}, Seriennummer {key.SerialNumber}, Firmware {key.FirmwareVersion}.{compatible}", ToolTipIcon.None);
+                    var compatible = key.SupportsForcePinChange ? "" : L.T(" Hinweis: PIN-Wechsel kann nicht erzwungen werden (Firmware < 5.7).");
+                    _icon.ShowBalloonTip(3000, L.T("YubiKey erkannt"), L.F($"{key.Model}, Seriennummer {key.SerialNumber}, Firmware {key.FirmwareVersion}.{compatible}"), ToolTipIcon.None);
                 }
                 break;
             case TrayMessageType.Notification:
@@ -176,8 +177,8 @@ internal sealed class TrayContext : ApplicationContext
                 // Der Dienst installiert ein Update und startet die Tray-App danach neu. Sofort beenden, damit YlmTray.exe ersetzt werden kann.
                 if (_exiting) break;
                 _exiting = true;
-                _icon.ShowBalloonTip(3000, "Agent wird aktualisiert",
-                    $"Version {m.Text ?? "neu"} wird installiert. Das Tray-Symbol ist in etwa einer Minute wieder da.", ToolTipIcon.Info);
+                _icon.ShowBalloonTip(3000, L.T("Agent wird aktualisiert"),
+                    L.F($"Version {m.Text ?? "neu"} wird installiert. Das Tray-Symbol ist in etwa einer Minute wieder da."), ToolTipIcon.Info);
                 var timer = new System.Windows.Forms.Timer { Interval = 1500 };
                 timer.Tick += (_, _) => { timer.Dispose(); ExitThread(); };
                 timer.Start();
@@ -195,14 +196,14 @@ internal sealed class TrayContext : ApplicationContext
         var oldDot = _statusItem.Image;
         _statusItem.Image = MenuGlyphs.Dot(color);
         oldDot?.Dispose();
-        _keyItem.Text = _status.Key is { } k ? $"{k.Model} · SN {k.SerialNumber} · FW {k.FirmwareVersion}" : "Kein Key eingesteckt";
+        _keyItem.Text = _status.Key is { } k ? $"{k.Model} · SN {k.SerialNumber} · FW {k.FirmwareVersion}" : L.T("Kein Key eingesteckt");
         var oldKey = _keyItem.Image;
         _keyItem.Image = MenuGlyphs.Key(_status.Key is null ? Theme.P.Muted : Theme.P.Green);
         oldKey?.Dispose();
         _openWeb.Enabled = _status.ServerUrl is not null;
         _pair.Enabled = _pipeConnected;
         _unpair.Enabled = _pipeConnected && _status.Connection != BackendConnectionState.NotPaired;
-        var tip = $"YubiKey LC Manager: {connection}" + (_status.Operation is { } op ? $"\n{op.Title}" : "");
+        var tip = L.F($"YubiKey LC Manager: {connection}{(_status.Operation is { } op ? $"\n{op.Title}" : "")}");
         _icon.Text = tip.Length > 127 ? tip[..127] : tip;
         var old = _currentIcon;
         _currentIcon = TrayIcons.Create(IconColor(_status.Connection, _pipeConnected));
@@ -226,12 +227,12 @@ internal sealed class TrayContext : ApplicationContext
                 return;
             }
             if (!await _pipe.SendAsync(new TrayMessage { Type = TrayMessageType.SetAutoUpdate, Enabled = enabled }))
-                _settingsForm?.ShowResult("Der Agent-Dienst ist nicht erreichbar.", true);
+                _settingsForm?.ShowResult(L.T("Der Agent-Dienst ist nicht erreichbar."), true);
         };
         _settingsForm.CheckRequested += async () =>
         {
             if (!await _pipe.SendAsync(new TrayMessage { Type = TrayMessageType.CheckForUpdate }))
-                _settingsForm?.ShowResult("Der Agent-Dienst ist nicht erreichbar.", true);
+                _settingsForm?.ShowResult(L.T("Der Agent-Dienst ist nicht erreichbar."), true);
         };
         _settingsForm.PairRequested += ShowPairing;
         _settingsForm.LogsRequested += OpenLogs;
@@ -263,9 +264,9 @@ internal sealed class TrayContext : ApplicationContext
         {
             _pairResult = new TaskCompletionSource<(bool, string)>();
             if (!await _pipe.SendAsync(new TrayMessage { Type = TrayMessageType.PairRequest, ServerUrl = url, PairingCode = code }))
-                return (false, "Der Agent-Dienst ist nicht erreichbar.");
+                return (false, L.T("Der Agent-Dienst ist nicht erreichbar."));
             var done = await Task.WhenAny(_pairResult.Task, Task.Delay(TimeSpan.FromSeconds(45)));
-            return done == _pairResult.Task ? _pairResult.Task.Result : (false, "Zeitüberschreitung bei der Kopplung.");
+            return done == _pairResult.Task ? _pairResult.Task.Result : (false, L.T("Zeitüberschreitung bei der Kopplung."));
         };
         _pairForm.Show();
     }
@@ -274,7 +275,7 @@ internal sealed class TrayContext : ApplicationContext
     {
         var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "YubikeyLifecycleManager", "Agent", "logs");
         if (Directory.Exists(dir)) Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
-        else MessageBox.Show("Es gibt noch keine Logdateien.", "YubiKey LC Manager");
+        else MessageBox.Show(L.T("Es gibt noch keine Logdateien."), "YubiKey LC Manager");
     }
 
     // ---------- Vorschaubilder (YlmTray.exe --screenshots) ----------

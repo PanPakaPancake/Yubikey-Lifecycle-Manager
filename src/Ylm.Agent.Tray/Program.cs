@@ -8,9 +8,12 @@ internal static class Program
         // Der Autostart-Eintrag (HKLM\...\Run) gilt für alle Benutzer; wer "Mit Windows starten" abgewählt hat, bekommt kein Tray-Symbol.
         if (args.Contains("--autostart") && !TraySettings.AutoStart) return;
         ApplicationConfiguration.Initialize();
+        // Tray in der Anzeigesprache von Windows (Deutsch oder Englisch, sonst Deutsch).
+        using var language = Ylm.Contracts.Localization.L.Use(System.Globalization.CultureInfo.CurrentUICulture.Name);
         // Vorschaubilder für Pull Requests und Doku (läuft in der CI auf dem Windows-Runner).
         if (args.Length >= 2 && args[0] == "--screenshots")
         {
+            using var german = Ylm.Contracts.Localization.L.Use(Ylm.Contracts.Localization.L.German); // Bilder der Doku sind deutsch
             Screenshots.Run(args[1]);
             return;
         }

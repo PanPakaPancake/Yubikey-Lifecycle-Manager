@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Ylm.Contracts;
+using Ylm.Contracts.Localization;
 
 namespace Ylm.Agent.Core;
 
@@ -77,7 +78,7 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
     public void Prompt(string text)
     {
         _logger.LogInformation("Hinweis: {Prompt}", text);
-        Update(s => s with { Operation = (s.Operation ?? new AgentProgress("Vorgang")) with { Prompt = text } });
+        Update(s => s with { Operation = (s.Operation ?? new AgentProgress(L.T("Vorgang"))) with { Prompt = text } });
         if (_hub?.State == HubConnectionState.Connected) _ = _hub.InvokeAsync(AgentProtocol.ReportPromptMethod, text);
     }
 
@@ -120,12 +121,20 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
         hub.ServerTimeout = TimeSpan.FromSeconds(60);
 
         hub.On(nameof(IAgentClient.GetKeyInfo), async () => await _device.ReadAsync());
+        // Hinweise und Fehlermeldungen in der Sprache, die der Server mit dem Auftrag schickt.
         hub.On<ResetRequest, OperationResult>(nameof(IAgentClient.ResetFido), async req =>
-            await RunAsync("Werksreset", () => _device.ResetAsync(req.ExpectedSerialNumber, this, TimeSpan.FromSeconds(Math.Clamp(req.TimeoutSeconds, 20, 300)))));
+        {
+            using var language = L.Use(req.Language);
+            return await RunAsync(L.T("Werksreset"), () => _device.ResetAsync(req.ExpectedSerialNumber, this, TimeSpan.FromSeconds(Math.Clamp(req.TimeoutSeconds, 20, 300))));
+        });
         hub.On<SetPinRequest, OperationResult>(nameof(IAgentClient.SetPin), async req =>
-            await RunAsync("PIN setzen", () => _device.SetPinAsync(req.ExpectedSerialNumber, req.NewPin)));
+        {
+            using var language = L.Use(req.Language);
+            return await RunAsync(L.T("PIN setzen"), () => _device.SetPinAsync(req.ExpectedSerialNumber, req.NewPin));
+        });
         hub.On<MakeCredentialRequest, MakeCredentialResult>(nameof(IAgentClient.MakeCredential), async req =>
         {
+            using var language = L.Use(req.Language);
             WebAuthnCreationOptions options;
             Base64Url.TextFallbacks = [];
             try
@@ -137,15 +146,18 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
             catch (Exception ex)
             {
                 _logger.LogError(ex, "creationOptions could not be parsed. Structure: {Structure}", DescribeJson(req.PublicKeyOptionsJson));
-                return new MakeCredentialResult { Success = false, Error = "Ungültige creationOptions: " + ex.Message, ErrorCode = "invalid_options" };
+                return new MakeCredentialResult { Success = false, Error = L.F($"Ungültige creationOptions: {ex.Message}"), ErrorCode = "invalid_options" };
             }
             finally { Base64Url.TextFallbacks = null; }
-            return await RunAsync("Passkey erzeugen", () => _device.MakeCredentialAsync(req.ExpectedSerialNumber, req.Pin, options, req.Origin, this));
+            return await RunAsync(L.T("Passkey erzeugen"), () => _device.MakeCredentialAsync(req.ExpectedSerialNumber, req.Pin, options, req.Origin, this));
         });
         hub.On<ForcePinChangeRequest, OperationResult>(nameof(IAgentClient.ForcePinChange), async req =>
-            await RunAsync("PIN-Wechsel erzwingen", () => _device.ForcePinChangeAsync(req.ExpectedSerialNumber, req.Pin)));
+        {
+            using var language = L.Use(req.Language);
+            return await RunAsync(L.T("PIN-Wechsel erzwingen"), () => _device.ForcePinChangeAsync(req.ExpectedSerialNumber, req.Pin));
+        });
         hub.On(nameof(IAgentClient.CheckForUpdate), async () =>
-            UpdateRequested is { } check ? await check(CancellationToken.None) : "Auto-Update ist auf diesem Agent nicht verfügbar.");
+            UpdateRequested is { } check ? await check(CancellationToken.None) : L.T("Auto-Update ist auf diesem Agent nicht verfügbar."));
         hub.On<string>(nameof(IAgentClient.ServerAddress), url =>
         {
             _ = Task.Run(() => MoveToAsync(url));
@@ -189,7 +201,7 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
                         break;
                     case System.Text.Json.JsonValueKind.String:
                         var v = e.GetString() ?? "";
-                        parts.Add($"{path}=string({v.Length}{(v.Length > 0 && !Base64Url.TryDecode(v, out _) ? ", kein base64url" : "")})");
+                        parts.Add($"{path}=string({v.Length}{(v.Length > 0 && !Base64Url.TryDecode(v, out _) ? L.T(", kein base64url") : "")})");
                         break;
                     default:
                         parts.Add($"{path}={e.ValueKind}");
@@ -199,7 +211,7 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
             Walk(doc.RootElement, "");
             return string.Join("; ", parts);
         }
-        catch (Exception ex) { return "kein JSON: " + ex.Message; }
+        catch (Exception ex) { return L.F($"kein JSON: {ex.Message}"); }
     }
 
     private async Task<T> RunAsync<T>(string title, Func<Task<T>> op)
@@ -261,7 +273,7 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
                 _logger.LogWarning("Verbindung zum Server fehlgeschlagen (Versuch {Attempt}): {Error}", attempt + 1, ex.Message);
                 if (IsUnauthorized(ex))
                 {
-                    Update(s => s with { Connection = BackendConnectionState.Unauthorized, LastError = "Agent wurde abgemeldet oder widerrufen. Bitte neu koppeln." });
+                    Update(s => s with { Connection = BackendConnectionState.Unauthorized, LastError = L.T("Agent wurde abgemeldet oder widerrufen. Bitte neu koppeln.") });
                     return;
                 }
                 Update(s => s with { Connection = BackendConnectionState.Disconnected, LastError = ex.Message });
@@ -295,7 +307,7 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
             var old = _settings.ServerUrl;
             _settings = _store.Change(s => s with { ServerUrl = next });
             _logger.LogInformation("Server ist umgezogen: {Old} -> {New}", old, next);
-            Notification?.Invoke("Server-Adresse geändert", $"Der Agent verbindet sich jetzt mit {next}.", false);
+            Notification?.Invoke(L.T("Server-Adresse geändert"), L.F($"Der Agent verbindet sich jetzt mit {next}."), false);
             await ConnectAsync(CancellationToken.None);
         }
         catch (Exception ex)
@@ -312,7 +324,7 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
     public async Task<(bool Ok, string Message)> PairAsync(string serverUrl, string code, CancellationToken ct)
     {
         if (!Uri.TryCreate(serverUrl.Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != "https" && !uri.IsLoopback))
-            return (false, "Bitte die Server-Adresse mit https:// angeben.");
+            return (false, L.T("Bitte die Server-Adresse mit https:// angeben."));
         PairingResponse pairing;
         try
         {
@@ -322,7 +334,7 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
             if (!res.IsSuccessStatusCode)
             {
                 var err = await ReadErrorAsync(res, ct);
-                return (false, err ?? $"Kopplung fehlgeschlagen ({(int)res.StatusCode}).");
+                return (false, err ?? L.F($"Kopplung fehlgeschlagen ({(int)res.StatusCode})."));
             }
             pairing = (await res.Content.ReadFromJsonAsync<PairingResponse>(ct))!;
         }
@@ -344,13 +356,12 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
         catch (Exception ex)
         {
             _logger.LogError(ex, "Kopplung vom Server angenommen, Speichern auf diesem PC fehlgeschlagen ({File})", _store.FilePath);
-            return (false, "Der Server hat die Kopplung angenommen, sie ließ sich auf diesem PC aber nicht speichern: " + Describe(ex)
-                           + ". Bitte in der Weboberfläche den neuen Eintrag entkoppeln und mit einem neuen Code erneut koppeln.");
+            return (false, L.F($"Der Server hat die Kopplung angenommen, sie ließ sich auf diesem PC aber nicht speichern: {Describe(ex)}. Bitte in der Weboberfläche den neuen Eintrag entkoppeln und mit einem neuen Code erneut koppeln."));
         }
         Update(s => s with { ServerUrl = _settings.ServerUrl, PairedUser = pairing.UserDisplayName, InstanceName = pairing.InstanceName });
         _logger.LogInformation("Gekoppelt mit {Url} ({Instance}) als {User}", serverUrl, pairing.InstanceName, pairing.UserDisplayName);
         _ = ConnectAsync(CancellationToken.None);
-        return (true, $"Gekoppelt mit {pairing.InstanceName} als {pairing.UserDisplayName}.");
+        return (true, L.F($"Gekoppelt mit {pairing.InstanceName} als {pairing.UserDisplayName}."));
     }
 
     /// <summary>Fehlermeldung des Servers; null, wenn die Antwort kein JSON ist (z. B. Proxy-Seite).</summary>
@@ -370,8 +381,8 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
     {
         for (var e = ex; e is not null; e = e.InnerException)
             if (e is HttpRequestException or System.Net.Sockets.SocketException or TaskCanceledException or TimeoutException)
-                return "Server nicht erreichbar.";
-        return "Kopplung auf diesem PC fehlgeschlagen.";
+                return L.T("Server nicht erreichbar.");
+        return L.T("Kopplung auf diesem PC fehlgeschlagen.");
     }
 
     internal static string? ConnectionHint(Exception ex, Uri uri)
@@ -380,9 +391,9 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
         {
             if (e is System.Security.Authentication.AuthenticationException auth) return TlsHint(auth, uri);
             if (e is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.ConnectionRefused })
-                return $"Unter {uri.GetLeftPart(UriPartial.Authority)} läuft kein Server (Verbindung abgelehnt). Bitte die Adresse aus dem Browser verwenden.";
+                return L.F($"Unter {uri.GetLeftPart(UriPartial.Authority)} läuft kein Server (Verbindung abgelehnt). Bitte die Adresse aus dem Browser verwenden.");
             if (e is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.HostNotFound or System.Net.Sockets.SocketError.NoData })
-                return $"Der Servername {uri.Host} ist unbekannt. Bitte die Adresse prüfen.";
+                return L.F($"Der Servername {uri.Host} ist unbekannt. Bitte die Adresse prüfen.");
         }
         return null;
     }
@@ -401,21 +412,18 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
             || text.Contains("PartialChain", StringComparison.OrdinalIgnoreCase))
             return UntrustedHint;
         if (status is 0x80092012 or 0x80092013 || text.Contains("Revocation", StringComparison.OrdinalIgnoreCase))
-            return "Die Sperrprüfung für das HTTPS-Zertifikat des Servers ist gescheitert. Bitte den Agent aktualisieren; " +
-                   "ab Version 0.11.1 genügt ein Zertifikat ohne Sperrinformation (z. B. der internen Zertifizierungsstelle).";
+            return L.T("Die Sperrprüfung für das HTTPS-Zertifikat des Servers ist gescheitert. Bitte den Agent aktualisieren; ab Version 0.11.1 genügt ein Zertifikat ohne Sperrinformation (z. B. der internen Zertifizierungsstelle).");
         if (status == 0x80090322 || text.Contains("RemoteCertificateNameMismatch", StringComparison.OrdinalIgnoreCase))
-            return $"Das HTTPS-Zertifikat des Servers gilt nicht für den Namen {uri.Host}. Bitte genau die Adresse aus dem Browser verwenden.";
+            return L.F($"Das HTTPS-Zertifikat des Servers gilt nicht für den Namen {uri.Host}. Bitte genau die Adresse aus dem Browser verwenden.");
         if (status is 0x80090328 or 0x800B0101 || text.Contains("NotTimeValid", StringComparison.OrdinalIgnoreCase))
-            return "Das HTTPS-Zertifikat des Servers ist abgelaufen oder noch nicht gültig. Bitte Uhrzeit dieses PCs und das Zertifikat des Servers prüfen.";
+            return L.T("Das HTTPS-Zertifikat des Servers ist abgelaufen oder noch nicht gültig. Bitte Uhrzeit dieses PCs und das Zertifikat des Servers prüfen.");
         if (text.Contains("certificate", StringComparison.OrdinalIgnoreCase) || text.Contains("Zertifikat", StringComparison.OrdinalIgnoreCase))
             return UntrustedHint;
         if (text.Contains("frame", StringComparison.OrdinalIgnoreCase))
             return uri.Port == 8080
-                ? "Unter dieser Adresse antwortet kein HTTPS: Port 8080 ist der interne HTTP-Port. Bitte die Adresse aus dem Browser verwenden, " +
-                  "meist ohne Port (z. B. https://localhost)."
-                : "Unter dieser Adresse antwortet kein HTTPS. Bitte die Adresse aus dem Browser verwenden.";
-        return "Der HTTPS-Verbindungsaufbau (TLS) zum Server ist gescheitert. Bitte genau die Adresse aus dem Browser verwenden; " +
-               "Details stehen in Klammern und im Agent-Protokoll.";
+                ? L.T("Unter dieser Adresse antwortet kein HTTPS: Port 8080 ist der interne HTTP-Port. Bitte die Adresse aus dem Browser verwenden, meist ohne Port (z. B. https://localhost).")
+                : L.T("Unter dieser Adresse antwortet kein HTTPS. Bitte die Adresse aus dem Browser verwenden.");
+        return L.T("Der HTTPS-Verbindungsaufbau (TLS) zum Server ist gescheitert. Bitte genau die Adresse aus dem Browser verwenden; Details stehen in Klammern und im Agent-Protokoll.");
     }
 
     private static IEnumerable<Exception> Chain(Exception ex)

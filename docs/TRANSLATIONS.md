@@ -47,8 +47,15 @@ Which language is used:
 - Mail reports, mail alerts, webhooks and background jobs (sync): the partner branding language.
 - Texts already stored (audit log details, last sync message) stay in the language they were written in.
 
-Not yet translated: the agent tray app (progress texts from the agent appear in German) and the version
-history.
+- Agent jobs (factory reset, PIN, passkey): every request from the server carries `Language`, set to the
+  language of the current server request. Prompts and error messages of the agent come back in that
+  language. Requests from servers before 0.14 have no language; the agent then uses its own.
+- Agent service (update and pairing messages) and tray app: the Windows display language (German or English,
+  otherwise German). The tray screenshots for the docs are always German.
+
+The agent uses the same `L` class and dictionary as the server (`Ylm.Agent*` is part of the check).
+
+Not translated: the version history (`web/src/changelog.md`).
 
 ## Deutsch (Kurzfassung)
 
@@ -56,4 +63,4 @@ Texte im Code bleiben deutsch und werden mit `tr('…')` umschlossen. Die englis
 `web/src/locales/en.ts`. `npm run i18n:check` prüft Vollständigkeit und Platzhalter.
 Im Server entsprechend `L.T("…")` bzw. `L.F($"…")`, Englisch in `src/Ylm.Contracts/Localization/en.json`,
 Prüfung mit `node tools/i18n-check-server.mjs`. Die Sprache von PIN-Briefen, Mails und Webhooks steht im
-Erscheinungsbild.
+Erscheinungsbild. Der Agent nimmt bei Aufträgen die Sprache des Servers, sonst wie das Tray die Anzeigesprache von Windows.

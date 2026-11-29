@@ -1,4 +1,5 @@
 using Ylm.Contracts;
+using Ylm.Contracts.Localization;
 
 namespace Ylm.Agent.Tray;
 
@@ -10,15 +11,15 @@ internal sealed class SettingsForm : BentoForm
 {
     // Zwei Spalten, damit das Fenster auch auf kleinen Bildschirmen (768 px hoch) ganz sichtbar ist.
     private const int Col = 350, Gap = 12, W = Col * 2 + Gap, CW = Col - 36;
-    private readonly Toggle _autoStart = new("Mit Windows starten", "Tray-Symbol bei der Anmeldung starten.", CW);
-    private readonly Toggle _notifications = new("Hinweise anzeigen", "Sprechblasen, solange der Agent nicht mit dem Server verbunden ist.", CW);
-    private readonly Segmented _theme = new(["Dunkel", "Hell", "Wie Windows"], CW);
-    private readonly Toggle _autoUpdate = new("Updates automatisch installieren", "Gilt für diesen PC.", CW);
+    private readonly Toggle _autoStart = new(L.T("Mit Windows starten"), L.T("Tray-Symbol bei der Anmeldung starten."), CW);
+    private readonly Toggle _notifications = new(L.T("Hinweise anzeigen"), L.T("Sprechblasen, solange der Agent nicht mit dem Server verbunden ist."), CW);
+    private readonly Segmented _theme = new([L.T("Dunkel"), L.T("Hell"), L.T("Wie Windows")], CW);
+    private readonly Toggle _autoUpdate = new(L.T("Updates automatisch installieren"), L.T("Gilt für diesen PC."), CW);
     private readonly Label _updateHint = Txt.Muted("", CW);
     private readonly Label _versions = Txt.Value("", CW);
     private readonly Label _lastResult = Txt.Body("", CW);
-    private readonly BentoButton _check = new("Jetzt nach Updates suchen", ButtonKind.Primary);
-    private readonly Pill _connectionPill = new("Verbinde", Theme.P.Warn);
+    private readonly BentoButton _check = new(L.T("Jetzt nach Updates suchen"), ButtonKind.Primary);
+    private readonly Pill _connectionPill = new(L.T("Verbinde"), Theme.P.Warn);
     private readonly Label _connection = Txt.Value("", CW);
     private readonly Label _instance = Txt.Muted("", CW);
     private bool _rendering;
@@ -31,12 +32,12 @@ internal sealed class SettingsForm : BentoForm
 
     public SettingsForm()
     {
-        Text = "Einstellungen – YubiKey LC Manager Agent";
+        Text = L.T("Einstellungen – YubiKey LC Manager Agent");
         StartPosition = FormStartPosition.CenterScreen;
         var p = Theme.P;
 
         var stack = new Stack(W);
-        stack.Controls.Add(new Header("Agent · Einstellungen", width: W));
+        stack.Controls.Add(new Header(L.T("Agent · Einstellungen"), width: W));
         var columns = new Row();
         var left = new Stack(Col) { Margin = new Padding(0, 0, Gap, 0) };
         var right = new Stack(Col);
@@ -45,12 +46,12 @@ internal sealed class SettingsForm : BentoForm
 
         var general = new Card(p.Violet);
         var g = new Stack(CW);
-        g.Controls.Add(new Eyebrow("Allgemein", p.Violet, dot: true));
+        g.Controls.Add(new Eyebrow(L.T("Allgemein"), p.Violet, dot: true));
         g.Controls.Add(_autoStart);
         g.Controls.Add(_notifications);
-        g.Controls.Add(new Eyebrow("Darstellung") { Margin = new Padding(0, 6, 0, 6) });
+        g.Controls.Add(new Eyebrow(L.T("Darstellung")) { Margin = new Padding(0, 6, 0, 6) });
         g.Controls.Add(_theme);
-        g.Controls.Add(Txt.Muted("Der Agent-Dienst selbst läuft immer im Hintergrund, damit die Weboberfläche den YubiKey ansprechen kann.", CW));
+        g.Controls.Add(Txt.Muted(L.T("Der Agent-Dienst selbst läuft immer im Hintergrund, damit die Weboberfläche den YubiKey ansprechen kann."), CW));
         general.Controls.Add(g);
         left.Controls.Add(general);
 
@@ -66,13 +67,13 @@ internal sealed class SettingsForm : BentoForm
         right.Controls.Add(updates);
         var connection = new Card(p.Green);
         var c = new Stack(CW);
-        c.Controls.Add(new Eyebrow("Verbindung", p.Green, dot: true));
+        c.Controls.Add(new Eyebrow(L.T("Verbindung"), p.Green, dot: true));
         c.Controls.Add(_connectionPill);
         c.Controls.Add(_connection);
         c.Controls.Add(_instance);
         var buttons = new Row();
-        var pair = new BentoButton("Koppeln …");
-        var logs = new BentoButton("Logs öffnen");
+        var pair = new BentoButton(L.T("Koppeln …"));
+        var logs = new BentoButton(L.T("Logs öffnen"));
         buttons.Controls.Add(pair);
         buttons.Controls.Add(logs);
         c.Controls.Add(buttons);
@@ -82,7 +83,7 @@ internal sealed class SettingsForm : BentoForm
         stack.Controls.Add(columns);
 
         var bottom = new Row(rightToLeft: true, width: W);
-        var close = new BentoButton("Schließen") { Margin = new Padding(0, 2, 0, 0) };
+        var close = new BentoButton(L.T("Schließen")) { Margin = new Padding(0, 2, 0, 0) };
         // Das Fenster ist nicht modal (Show statt ShowDialog), DialogResult allein schließt es daher nicht.
         close.Click += (_, _) => Close();
         bottom.Controls.Add(close);
@@ -108,7 +109,7 @@ internal sealed class SettingsForm : BentoForm
             _checking = true;
             _check.Enabled = false;
             _lastResult.ForeColor = Theme.P.Muted;
-            _lastResult.Text = "Suche nach Updates …";
+            _lastResult.Text = L.T("Suche nach Updates …");
             await CheckRequested();
         };
         pair.Click += (_, _) => PairRequested?.Invoke();
@@ -118,7 +119,7 @@ internal sealed class SettingsForm : BentoForm
     private static void Save(Action write)
     {
         try { write(); }
-        catch (Exception ex) { MessageBox.Show("Einstellung nicht gespeichert: " + ex.Message, "YubiKey LC Manager", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { MessageBox.Show(L.F($"Einstellung nicht gespeichert: {ex.Message}"), "YubiKey LC Manager", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 
     /// <summary>Antwort des Dienstes auf eine Änderung oder "Jetzt nach Updates suchen".</summary>
@@ -139,14 +140,14 @@ internal sealed class SettingsForm : BentoForm
             var u = s.Update;
             _autoUpdate.SetSilently(u?.AutoUpdate ?? false);
             _autoUpdate.Enabled = pipeConnected && u is not null && u.Policy == AgentUpdatePolicy.AgentDecides;
-            _updateHint.Text = !pipeConnected ? "Der Agent-Dienst ist nicht erreichbar."
-                : u is null ? "Dieser Agent-Dienst unterstützt die Einstellung noch nicht."
-                : u.Policy == AgentUpdatePolicy.Always ? "Vom Server vorgegeben: Updates werden immer automatisch installiert."
-                : u.Policy == AgentUpdatePolicy.Never ? "Vom Server vorgegeben: keine automatischen Updates. „Jetzt nach Updates suchen“ installiert trotzdem."
-                : "Der Agent fragt alle 4 Stunden beim Server nach einer neuen Version. Ändern verlangt die Bestätigung als Administrator (UAC).";
+            _updateHint.Text = !pipeConnected ? L.T("Der Agent-Dienst ist nicht erreichbar.")
+                : u is null ? L.T("Dieser Agent-Dienst unterstützt die Einstellung noch nicht.")
+                : u.Policy == AgentUpdatePolicy.Always ? L.T("Vom Server vorgegeben: Updates werden immer automatisch installiert.")
+                : u.Policy == AgentUpdatePolicy.Never ? L.T("Vom Server vorgegeben: keine automatischen Updates. „Jetzt nach Updates suchen“ installiert trotzdem.")
+                : L.T("Der Agent fragt alle 4 Stunden beim Server nach einer neuen Version. Ändern verlangt die Bestätigung als Administrator (UAC).");
             var available = u?.AvailableVersion is { } v ? $"  ·  Server {v}" : "";
-            var checkedAt = u?.LastCheckAt is { } at ? $"\nGeprüft {at.LocalDateTime:dd.MM.yyyy, HH:mm}" : "";
-            _versions.Text = $"Installiert {(string.IsNullOrEmpty(s.AgentVersion) ? "?" : s.AgentVersion)}{available}{checkedAt}";
+            var checkedAt = u?.LastCheckAt is { } at ? L.F($"\nGeprüft {at.LocalDateTime:dd.MM.yyyy, HH:mm}") : "";
+            _versions.Text = L.F($"Installiert {(string.IsNullOrEmpty(s.AgentVersion) ? "?" : s.AgentVersion)}{available}{checkedAt}");
             if (u?.LastResult is { } result && (!_checking || u.Installing))
             {
                 _lastResult.ForeColor = u.LastResultIsError ? p.Error : p.Muted;
@@ -156,7 +157,7 @@ internal sealed class SettingsForm : BentoForm
 
             var (text, color, live) = TrayContext.Describe(s.Connection, pipeConnected);
             _connectionPill.Set(text, color, live);
-            _connection.Text = s.ServerUrl ?? "Nicht gekoppelt";
+            _connection.Text = s.ServerUrl ?? L.T("Nicht gekoppelt");
             _instance.Text = s.InstanceName is null ? "" : s.InstanceName + (s.PairedUser is null ? "" : " · " + s.PairedUser);
         }
         finally { _rendering = false; }

@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Ylm.Agent.Core;
 using Ylm.Contracts;
+using Ylm.Contracts.Localization;
 
 namespace Ylm.Agent;
 
@@ -75,7 +76,7 @@ public sealed partial class AgentUpdater(
     {
         var check = CheckAsync(manual: true, _stopping);
         var done = await Task.WhenAny(check, Task.Delay(TimeSpan.FromSeconds(20)));
-        return done == check ? await check : _state.LastResult ?? "Update läuft …";
+        return done == check ? await check : _state.LastResult ?? L.T("Update läuft …");
     }
 
     // ---------- Einstellungen ----------
@@ -99,18 +100,18 @@ public sealed partial class AgentUpdater(
     /// <summary>Lokale Einstellung "Automatische Updates" (aus der Tray-App, nur Administratoren).</summary>
     public async Task<(bool Ok, string Message)> SetAutoUpdateAsync(bool enabled)
     {
-        if (!Supported) return (false, "Auto-Update gibt es nur im installierten Windows-Dienst.");
+        if (!Supported) return (false, L.T("Auto-Update gibt es nur im installierten Windows-Dienst."));
         store.Change(s => s with { AutoUpdate = enabled });
         Recompute();
         logger.LogInformation("Automatische Updates lokal {State}", enabled ? "eingeschaltet" : "ausgeschaltet");
         await connection.ResendHelloAsync();
         var note = _state.Policy switch
         {
-            AgentUpdatePolicy.Always when !enabled => " Der Server schreibt aber automatische Updates vor.",
-            AgentUpdatePolicy.Never when enabled => " Der Server hat automatische Updates aber abgeschaltet.",
+            AgentUpdatePolicy.Always when !enabled => L.T(" Der Server schreibt aber automatische Updates vor."),
+            AgentUpdatePolicy.Never when enabled => L.T(" Der Server hat automatische Updates aber abgeschaltet."),
             _ => "",
         };
-        return (true, (enabled ? "Automatische Updates sind eingeschaltet." : "Automatische Updates sind ausgeschaltet.") + note);
+        return (true, (enabled ? L.T("Automatische Updates sind eingeschaltet.") : L.T("Automatische Updates sind ausgeschaltet.")) + note);
     }
 
     private void Publish(Func<AgentUpdateState, AgentUpdateState> change)
@@ -143,8 +144,8 @@ public sealed partial class AgentUpdater(
     /// <summary>Fragt den Server. <paramref name="manual"/>: "Jetzt aktualisieren" (Tray oder Weboberfläche) installiert auch bei abgeschaltetem Auto-Update.</summary>
     public async Task<string> CheckAsync(bool manual, CancellationToken ct)
     {
-        if (!Supported) return "Auto-Update gibt es nur im installierten Windows-Dienst.";
-        if (!await _gate.WaitAsync(0, ct)) return "Es läuft bereits eine Updateprüfung.";
+        if (!Supported) return L.T("Auto-Update gibt es nur im installierten Windows-Dienst.");
+        if (!await _gate.WaitAsync(0, ct)) return L.T("Es läuft bereits eine Updateprüfung.");
         var reportedError = _state.LastResultIsError;
         try
         {
@@ -152,12 +153,12 @@ public sealed partial class AgentUpdater(
             var token = store.Token(settings);
             if (settings.ServerUrl is null || token is null)
             {
-                Result("Nicht gekoppelt, keine Updateprüfung.", false);
+                Result(L.T("Nicht gekoppelt, keine Updateprüfung."), false);
                 return _state.LastResult!;
             }
             if (connection.Status.Operation is { Done: false })
             {
-                Result("Update verschoben: Der Agent arbeitet gerade.", false, _state.AvailableVersion);
+                Result(L.T("Update verschoben: Der Agent arbeitet gerade."), false, _state.AvailableVersion);
                 return _state.LastResult!;
             }
 
@@ -171,7 +172,7 @@ public sealed partial class AgentUpdater(
                 res.EnsureSuccessStatusCode();
                 info = await res.Content.ReadFromJsonAsync<AgentUpdateInfo>(Json, ct);
             }
-            if (info is null) throw new InvalidOperationException("Leere Antwort vom Server.");
+            if (info is null) throw new InvalidOperationException(L.T("Leere Antwort vom Server."));
             if (settings.ServerPolicy != info.Policy)
             {
                 store.Change(s => s with { ServerPolicy = info.Policy });
@@ -180,24 +181,24 @@ public sealed partial class AgentUpdater(
 
             if (!info.Available || info.Version is null || info.Url is null || info.Sha256 is null)
             {
-                Result($"Aktuell (Version {currentVersion}).", false);
+                Result(L.F($"Aktuell (Version {currentVersion})."), false);
                 return _state.LastResult!;
             }
             if (!manual && !_state.AutoUpdate)
             {
-                Result($"Version {info.Version} ist verfügbar. Automatische Updates sind aus{(info.Policy == AgentUpdatePolicy.Never ? " (Vorgabe des Servers)" : "")}.", false, info.Version);
+                Result(L.F($"Version {info.Version} ist verfügbar. Automatische Updates sind aus{(info.Policy == AgentUpdatePolicy.Never ? L.T(" (Vorgabe des Servers)") : "")}."), false, info.Version);
                 return _state.LastResult!;
             }
 
             logger.LogInformation("Neue Agent-Version {Version} verfügbar (installiert: {Current}). Lade herunter …", info.Version, currentVersion);
-            Publish(s => s with { Installing = true, AvailableVersion = info.Version, LastResult = $"Lade Version {info.Version} …", LastResultIsError = false });
+            Publish(s => s with { Installing = true, AvailableVersion = info.Version, LastResult = L.F($"Lade Version {info.Version} …"), LastResultIsError = false });
             var msi = await DownloadAsync(http, info, ct);
             return await InstallAsync(info.Version, msi, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception e)
         {
-            Result("Updateprüfung fehlgeschlagen: " + e.Message, true, _state.AvailableVersion);
+            Result(L.F($"Updateprüfung fehlgeschlagen: {e.Message}"), true, _state.AvailableVersion);
             return _state.LastResult!;
         }
         finally
@@ -217,9 +218,9 @@ public sealed partial class AgentUpdater(
         // Nur vom gekoppelten Server laden: Das Agent-Token steckt im Authorization-Header und darf keinen anderen Host erreichen.
         var source = new Uri(http.BaseAddress!, info.Url ?? "");
         if (!string.Equals(source.GetLeftPart(UriPartial.Authority), http.BaseAddress!.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Der Server nennt eine fremde Download-Adresse für das Update. Abgebrochen.");
+            throw new InvalidOperationException(L.T("Der Server nennt eine fremde Download-Adresse für das Update. Abgebrochen."));
         if (!VersionPattern().IsMatch(info.Version ?? ""))
-            throw new InvalidOperationException("Der Server meldet eine ungültige Versionsnummer. Abgebrochen.");
+            throw new InvalidOperationException(L.T("Der Server meldet eine ungültige Versionsnummer. Abgebrochen."));
         var msi = Path.Combine(_updateDir, $"YubikeyLifecycleManager-Agent-{info.Version}.msi");
         await using (var file = File.Create(msi))
         await using (var stream = await http.GetStreamAsync(source, ct))
@@ -231,7 +232,7 @@ public sealed partial class AgentUpdater(
             if (!string.Equals(hash, info.Sha256, StringComparison.OrdinalIgnoreCase))
             {
                 File.Delete(msi);
-                throw new InvalidOperationException("Prüfsumme des heruntergeladenen MSI stimmt nicht.");
+                throw new InvalidOperationException(L.T("Prüfsumme des heruntergeladenen MSI stimmt nicht."));
             }
         }
         if (OperatingSystem.IsWindows())
@@ -264,7 +265,7 @@ public sealed partial class AgentUpdater(
         var log = Path.Combine(_updateDir, $"install-{version}.log");
         var sessions = TraySessions();
         await File.WriteAllTextAsync(PendingFile, JsonSerializer.Serialize(new Pending(currentVersion, version, log, sessions, DateTimeOffset.UtcNow), Json), ct);
-        Publish(s => s with { Installing = true, LastResult = $"Installiere Version {version} …", LastResultIsError = false });
+        Publish(s => s with { Installing = true, LastResult = L.F($"Installiere Version {version} …"), LastResultIsError = false });
 
         // Tray-Apps beenden, damit YlmTray.exe ersetzt werden kann.
         connection.RequestTrayExit();
@@ -275,9 +276,9 @@ public sealed partial class AgentUpdater(
         // msiexec läuft als eigener Prozess weiter, wenn die Installation diesen Dienst beendet und die neue Version startet.
         using var process = Process.Start(new ProcessStartInfo("msiexec.exe",
             $"/i \"{msi}\" /qn /norestart MSIRESTARTMANAGERCONTROL=Disable REBOOT=ReallySuppress /l*v \"{log}\"") { UseShellExecute = false, CreateNoWindow = true })
-            ?? throw new InvalidOperationException("msiexec konnte nicht gestartet werden.");
+            ?? throw new InvalidOperationException(L.T("msiexec konnte nicht gestartet werden."));
         try { await process.WaitForExitAsync(ct); }
-        catch (OperationCanceledException) { return $"Installiere Version {version} …"; } // Dienst wird für das Update beendet
+        catch (OperationCanceledException) { return L.F($"Installiere Version {version} …"); } // Dienst wird für das Update beendet
 
         // Wir laufen noch: Die Installation ist fertig, ohne diesen Dienst zu ersetzen, also in der Regel fehlgeschlagen.
         var code = process.ExitCode;
@@ -285,10 +286,10 @@ public sealed partial class AgentUpdater(
         LaunchTrays(sessions, updated: false);
         if (code is 0 or 3010 or 1641)
         {
-            Result($"Installation von {version} beendet (Code {code}), der Dienst wurde aber nicht neu gestartet. Bitte den PC neu starten.", true, version);
+            Result(L.F($"Installation von {version} beendet (Code {code}), der Dienst wurde aber nicht neu gestartet. Bitte den PC neu starten."), true, version);
             return _state.LastResult!;
         }
-        Result($"Installation von {version} fehlgeschlagen: {DescribeMsiError(code)} Protokoll: {log}", true, version);
+        Result(L.F($"Installation von {version} fehlgeschlagen: {DescribeMsiError(code)} Protokoll: {log}"), true, version);
         return _state.LastResult!;
     }
 
@@ -302,11 +303,11 @@ public sealed partial class AgentUpdater(
         if (pending is null) return;
 
         if (pending.TargetVersion == currentVersion)
-            Result($"Aktualisiert von {pending.FromVersion} auf {currentVersion} am {DateTime.Now:dd.MM.yyyy HH:mm}.", false);
+            Result(L.F($"Aktualisiert von {pending.FromVersion} auf {currentVersion} am {DateTime.Now:dd.MM.yyyy HH:mm}."), false);
         else
         {
             var status = ReadMsiStatus(pending.Log);
-            Result($"Update auf {pending.TargetVersion} fehlgeschlagen{(status is { } c ? ": " + DescribeMsiError(c) : ".")} Protokoll: {pending.Log}", true, pending.TargetVersion);
+            Result(L.F($"Update auf {pending.TargetVersion} fehlgeschlagen{(status is { } c ? ": " + DescribeMsiError(c) : ".")} Protokoll: {pending.Log}"), true, pending.TargetVersion);
         }
         _ = connection.ResendHelloAsync();
         // Kurz warten, bis die Benutzersitzungen nach einem Dienststart bereit sind.
@@ -366,13 +367,13 @@ public sealed partial class AgentUpdater(
 
     internal static string DescribeMsiError(int code) => code switch
     {
-        1602 => "Abgebrochen (1602).",
-        1603 => "Schwerer Fehler bei der Installation (1603).",
-        1618 => "Eine andere Installation läuft gerade (1618). Der Agent versucht es später erneut.",
-        1619 => "Das Paket ließ sich nicht öffnen (1619).",
-        1625 => "Die Installation ist durch eine Richtlinie verboten (1625).",
-        1638 => "Diese Version ist bereits installiert (1638).",
-        _ => $"Fehlercode {code}.",
+        1602 => L.T("Abgebrochen (1602)."),
+        1603 => L.T("Schwerer Fehler bei der Installation (1603)."),
+        1618 => L.T("Eine andere Installation läuft gerade (1618). Der Agent versucht es später erneut."),
+        1619 => L.T("Das Paket ließ sich nicht öffnen (1619)."),
+        1625 => L.T("Die Installation ist durch eine Richtlinie verboten (1625)."),
+        1638 => L.T("Diese Version ist bereits installiert (1638)."),
+        _ => L.F($"Fehlercode {code}."),
     };
 
     internal static int? ReadMsiStatus(string log)
@@ -422,7 +423,7 @@ public sealed partial class AgentUpdater(
         }
         var owner = info.GetAccessControl().GetOwner(typeof(System.Security.Principal.SecurityIdentifier));
         if (owner != system && owner != admins)
-            throw new InvalidOperationException($"Der Update-Ordner {dir} gehört nicht SYSTEM oder den Administratoren. Bitte löschen; er wird dann neu angelegt.");
+            throw new InvalidOperationException(L.F($"Der Update-Ordner {dir} gehört nicht SYSTEM oder den Administratoren. Bitte löschen; er wird dann neu angelegt."));
         info.SetAccessControl(security);
     }
 }

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Principal;
 using Ylm.Contracts;
+using Ylm.Contracts.Localization;
 
 namespace Ylm.Agent.Tray;
 
@@ -43,12 +44,12 @@ internal static class Elevation
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == Cancelled)
         {
-            error = "Abgebrochen: Für diese Aktion ist die Bestätigung als Administrator nötig.";
+            error = L.T("Abgebrochen: Für diese Aktion ist die Bestätigung als Administrator nötig.");
             return false;
         }
         catch (Exception ex)
         {
-            error = "Konnte nicht mit Administratorrechten starten: " + ex.Message;
+            error = L.F($"Konnte nicht mit Administratorrechten starten: {ex.Message}");
             return false;
         }
     }
@@ -86,7 +87,7 @@ internal sealed class ElevatedActionContext : ApplicationContext
         _pipe.Start();
         if (await Task.WhenAny(_connected.Task, Task.Delay(TimeSpan.FromSeconds(10))) != _connected.Task)
         {
-            Fail("Der Agent-Dienst ist nicht erreichbar.");
+            Fail(L.T("Der Agent-Dienst ist nicht erreichbar."));
             return;
         }
         await _pipe.SendAsync(new TrayMessage { Type = TrayMessageType.GetStatus });
@@ -100,7 +101,7 @@ internal sealed class ElevatedActionContext : ApplicationContext
                 form.PairRequested += async (url, code) =>
                 {
                     var reply = await AskAsync(new TrayMessage { Type = TrayMessageType.PairRequest, ServerUrl = url, PairingCode = code }, 45);
-                    return reply is null ? (false, "Zeitüberschreitung bei der Kopplung.") : (!reply.IsError, reply.Text ?? "");
+                    return reply is null ? (false, L.T("Zeitüberschreitung bei der Kopplung.")) : (!reply.IsError, reply.Text ?? "");
                 };
                 form.FormClosed += (_, _) => ExitThread();
                 form.Show();
@@ -109,12 +110,12 @@ internal sealed class ElevatedActionContext : ApplicationContext
             case "unpair":
                 // Der Dienst antwortet nur bei einem Fehler; Erfolg zeigt die Tray-App über den neuen Status.
                 var unpair = await AskAsync(new TrayMessage { Type = TrayMessageType.Unpair }, 3);
-                if (unpair is { IsError: true }) Fail(unpair.Text ?? "Die Kopplung konnte nicht gelöst werden.");
+                if (unpair is { IsError: true }) Fail(unpair.Text ?? L.T("Die Kopplung konnte nicht gelöst werden."));
                 else ExitThread();
                 return;
             case "auto-update" when _value is "on" or "off":
                 var changed = await AskAsync(new TrayMessage { Type = TrayMessageType.SetAutoUpdate, Enabled = _value == "on" }, 15);
-                if (changed is null or { IsError: true }) Fail(changed?.Text ?? "Keine Antwort vom Agent-Dienst.");
+                if (changed is null or { IsError: true }) Fail(changed?.Text ?? L.T("Keine Antwort vom Agent-Dienst."));
                 else ExitThread();
                 return;
             default:
@@ -126,7 +127,7 @@ internal sealed class ElevatedActionContext : ApplicationContext
     private async Task<TrayMessage?> AskAsync(TrayMessage message, int timeoutSeconds)
     {
         var reply = _reply = new TaskCompletionSource<TrayMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!await _pipe.SendAsync(message)) return new TrayMessage { Type = TrayMessageType.CommandResult, IsError = true, Text = "Der Agent-Dienst ist nicht erreichbar." };
+        if (!await _pipe.SendAsync(message)) return new TrayMessage { Type = TrayMessageType.CommandResult, IsError = true, Text = L.T("Der Agent-Dienst ist nicht erreichbar.") };
         return await Task.WhenAny(reply.Task, Task.Delay(TimeSpan.FromSeconds(timeoutSeconds))) == reply.Task ? reply.Task.Result : null;
     }
 

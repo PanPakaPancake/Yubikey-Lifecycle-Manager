@@ -2,6 +2,7 @@ using System.Formats.Cbor;
 using System.Security.Cryptography;
 using System.Text;
 using Ylm.Contracts;
+using Ylm.Contracts.Localization;
 
 namespace Ylm.Agent.Core;
 
@@ -50,7 +51,7 @@ public sealed class SimulatedKeyDevice : IKeyDevice
         SerialNumber = SerialNumber,
         FirmwareVersion = Firmware,
         FormFactor = "UsbAKeychain",
-        Model = "YubiKey 5 NFC (simuliert)",
+        Model = L.T("YubiKey 5 NFC (simuliert)"),
         AaGuid = SimulatedAaguid,
         PinIsSet = _pin is not null,
         SupportsForcePinChange = SupportsForce,
@@ -61,15 +62,15 @@ public sealed class SimulatedKeyDevice : IKeyDevice
 
     private OperationResult? Check(int? expectedSerial)
     {
-        if (!Inserted) return OperationResult.Fail(DeviceErrors.NoKey, "Kein YubiKey eingesteckt.");
-        if (expectedSerial is { } s && s != SerialNumber) return OperationResult.Fail(DeviceErrors.WrongKey, "Falscher Key.");
+        if (!Inserted) return OperationResult.Fail(DeviceErrors.NoKey, L.T("Kein YubiKey eingesteckt."));
+        if (expectedSerial is { } s && s != SerialNumber) return OperationResult.Fail(DeviceErrors.WrongKey, L.T("Falscher Key."));
         return null;
     }
 
     public async Task<OperationResult> ResetAsync(int? expectedSerial, IOperationPrompts prompts, TimeSpan timeout, CancellationToken ct = default)
     {
         if (Check(expectedSerial) is { } e) return e;
-        prompts.Prompt("Simulation: Key wird ab- und wieder angesteckt.");
+        prompts.Prompt(L.T("Simulation: Key wird ab- und wieder angesteckt."));
         await Task.Delay(50, ct);
         _pin = null;
         _forceChange = false;
@@ -80,8 +81,8 @@ public sealed class SimulatedKeyDevice : IKeyDevice
     public Task<OperationResult> SetPinAsync(int? expectedSerial, string pin, CancellationToken ct = default)
     {
         if (Check(expectedSerial) is { } e) return Task.FromResult(e);
-        if (_pin is not null) return Task.FromResult(OperationResult.Fail(DeviceErrors.PinAlreadySet, "PIN bereits gesetzt."));
-        if (pin.Length < 4) return Task.FromResult(OperationResult.Fail(DeviceErrors.PinRejected, "PIN zu kurz."));
+        if (_pin is not null) return Task.FromResult(OperationResult.Fail(DeviceErrors.PinAlreadySet, L.T("PIN bereits gesetzt.")));
+        if (pin.Length < 4) return Task.FromResult(OperationResult.Fail(DeviceErrors.PinRejected, L.T("PIN zu kurz.")));
         _pin = pin;
         return Task.FromResult(OperationResult.Ok());
     }
@@ -89,11 +90,11 @@ public sealed class SimulatedKeyDevice : IKeyDevice
     public Task<MakeCredentialResult> MakeCredentialAsync(int? expectedSerial, string pin, WebAuthnCreationOptions options, string origin, IOperationPrompts prompts, CancellationToken ct = default)
     {
         if (Check(expectedSerial) is { } e) return Task.FromResult(new MakeCredentialResult { Success = false, Error = e.Error, ErrorCode = e.ErrorCode });
-        if (_pin != pin) return Task.FromResult(new MakeCredentialResult { Success = false, Error = "Falsche PIN.", ErrorCode = DeviceErrors.PinRejected });
-        prompts.Prompt("Simulation: Key wird berührt.");
+        if (_pin != pin) return Task.FromResult(new MakeCredentialResult { Success = false, Error = L.T("Falsche PIN."), ErrorCode = DeviceErrors.PinRejected });
+        prompts.Prompt(L.T("Simulation: Key wird berührt."));
         var rpIdHash = SHA256.HashData(Encoding.UTF8.GetBytes(options.RpId));
         if (options.ExcludeCredentials.Any(x => _credentials.Any(c => c.CredId.AsSpan().SequenceEqual(x.Id))))
-            return Task.FromResult(new MakeCredentialResult { Success = false, Error = "Credential bereits vorhanden.", ErrorCode = DeviceErrors.Failed });
+            return Task.FromResult(new MakeCredentialResult { Success = false, Error = L.T("Credential bereits vorhanden."), ErrorCode = DeviceErrors.Failed });
 
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var p = key.ExportParameters(false);
@@ -136,8 +137,8 @@ public sealed class SimulatedKeyDevice : IKeyDevice
     public Task<OperationResult> ForcePinChangeAsync(int? expectedSerial, string pin, CancellationToken ct = default)
     {
         if (Check(expectedSerial) is { } e) return Task.FromResult(e);
-        if (!SupportsForce) return Task.FromResult(OperationResult.Fail(DeviceErrors.NotSupported, "Nicht unterstützt."));
-        if (_pin != pin) return Task.FromResult(OperationResult.Fail(DeviceErrors.PinRejected, "Falsche PIN."));
+        if (!SupportsForce) return Task.FromResult(OperationResult.Fail(DeviceErrors.NotSupported, L.T("Nicht unterstützt.")));
+        if (_pin != pin) return Task.FromResult(OperationResult.Fail(DeviceErrors.PinRejected, L.T("Falsche PIN.")));
         _forceChange = true;
         return Task.FromResult(OperationResult.Ok());
     }
