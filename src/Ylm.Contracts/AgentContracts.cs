@@ -1,3 +1,5 @@
+using Ylm.Contracts.Localization;
+
 namespace Ylm.Contracts;
 
 /// <summary>Information the agent reads from a plugged-in YubiKey.</summary>
@@ -30,6 +32,8 @@ public sealed record OperationResult(bool Success, string? Error = null, string?
 
 public sealed record ResetRequest
 {
+    /// <summary>Sprache für Hinweise und Fehlermeldungen des Agents zu diesem Auftrag. Vorgabe ist die Sprache des laufenden Ablaufs (beim Server die der Anfrage); fehlt das Feld, weil der Server älter ist, gilt die Sprache des Agents.</summary>
+    public string? Language { get; init; } = L.Language;
     /// <summary>Serial number of the key that must be reset (safety check).</summary>
     public int? ExpectedSerialNumber { get; init; }
     public int TimeoutSeconds { get; init; } = 120;
@@ -37,18 +41,24 @@ public sealed record ResetRequest
 
 public sealed record SetPinRequest
 {
+    /// <summary>Sprache für Hinweise und Fehlermeldungen des Agents zu diesem Auftrag. Vorgabe ist die Sprache des laufenden Ablaufs (beim Server die der Anfrage); fehlt das Feld, weil der Server älter ist, gilt die Sprache des Agents.</summary>
+    public string? Language { get; init; } = L.Language;
     public int? ExpectedSerialNumber { get; init; }
     public required string NewPin { get; init; }
 }
 
 public sealed record ForcePinChangeRequest
 {
+    /// <summary>Sprache für Hinweise und Fehlermeldungen des Agents zu diesem Auftrag. Vorgabe ist die Sprache des laufenden Ablaufs (beim Server die der Anfrage); fehlt das Feld, weil der Server älter ist, gilt die Sprache des Agents.</summary>
+    public string? Language { get; init; } = L.Language;
     public int? ExpectedSerialNumber { get; init; }
     public required string Pin { get; init; }
 }
 
 public sealed record MakeCredentialRequest
 {
+    /// <summary>Sprache für Hinweise und Fehlermeldungen des Agents zu diesem Auftrag. Vorgabe ist die Sprache des laufenden Ablaufs (beim Server die der Anfrage); fehlt das Feld, weil der Server älter ist, gilt die Sprache des Agents.</summary>
+    public string? Language { get; init; } = L.Language;
     public int? ExpectedSerialNumber { get; init; }
     public required string Pin { get; init; }
     /// <summary>The publicKey part of the Graph creationOptions as JSON.</summary>

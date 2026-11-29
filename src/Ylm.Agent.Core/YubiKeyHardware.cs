@@ -6,6 +6,7 @@ using Yubico.YubiKey.Fido2.Commands;
 using Yubico.YubiKey.Fido2.Cose;
 using Ylm.Contracts;
 using Ylm.Core;
+using Ylm.Contracts.Localization;
 
 namespace Ylm.Agent.Core;
 
@@ -103,11 +104,11 @@ public sealed class YubiKeyHardware : IKeyDevice, IDisposable
     private static (IYubiKeyDevice? Device, OperationResult? Error) Single(int? expectedSerial)
     {
         var devices = Devices();
-        if (devices.Count == 0) return (null, OperationResult.Fail(DeviceErrors.NoKey, "Kein YubiKey eingesteckt."));
-        if (devices.Count > 1) return (null, OperationResult.Fail(DeviceErrors.MultipleKeys, "Es sind mehrere YubiKeys eingesteckt. Bitte nur einen Key verwenden."));
+        if (devices.Count == 0) return (null, OperationResult.Fail(DeviceErrors.NoKey, L.T("Kein YubiKey eingesteckt.")));
+        if (devices.Count > 1) return (null, OperationResult.Fail(DeviceErrors.MultipleKeys, L.T("Es sind mehrere YubiKeys eingesteckt. Bitte nur einen Key verwenden.")));
         var d = devices[0];
         if (expectedSerial is { } s && d.SerialNumber != s)
-            return (null, OperationResult.Fail(DeviceErrors.WrongKey, $"Eingesteckt ist Key {d.SerialNumber}, erwartet wird {s}."));
+            return (null, OperationResult.Fail(DeviceErrors.WrongKey, L.F($"Eingesteckt ist Key {d.SerialNumber}, erwartet wird {s}.")));
         return (d, null);
     }
 
@@ -180,15 +181,15 @@ public sealed class YubiKeyHardware : IKeyDevice, IDisposable
             for (var attempt = 1; ; attempt++)
             {
                 prompts.Prompt(attempt == 1
-                    ? "Key abziehen"
-                    : "Nicht rechtzeitig bestätigt. Key nochmal abziehen");
+                    ? L.T("Key abziehen")
+                    : L.T("Nicht rechtzeitig bestätigt. Key nochmal abziehen"));
                 while (FidoHid().Count > 0) await Task.Delay(150, cts.Token);
-                prompts.Prompt("Key wieder einstecken und sofort berühren, sobald er blinkt");
+                prompts.Prompt(L.T("Key wieder einstecken und sofort berühren, sobald er blinkt"));
                 IYubiKeyDevice? again = null;
                 while (again is null)
                 {
                     var found = FidoHid();
-                    if (found.Count > 1) return OperationResult.Fail(DeviceErrors.MultipleKeys, "Es sind mehrere YubiKeys eingesteckt. Bitte nur einen Key verwenden.");
+                    if (found.Count > 1) return OperationResult.Fail(DeviceErrors.MultipleKeys, L.T("Es sind mehrere YubiKeys eingesteckt. Bitte nur einen Key verwenden."));
                     if (found.Count == 1) again = found[0];
                     else await Task.Delay(100, cts.Token);
                 }
@@ -197,10 +198,10 @@ public sealed class YubiKeyHardware : IKeyDevice, IDisposable
                 // dessen Seriennummer vorher geprüft wurde; ist sie jetzt nicht lesbar, wird zur Sicherheit abgebrochen.
                 if (serial is { } expected && again.SerialNumber != expected)
                     return OperationResult.Fail(DeviceErrors.WrongKey, again.SerialNumber is { } actual
-                        ? $"Eingesteckt ist Key {actual}, erwartet wird {expected}. Es wurde nichts zurückgesetzt."
-                        : $"Die Seriennummer des wieder eingesteckten Keys ist nicht lesbar, erwartet wird {expected}. Zur Sicherheit wurde nichts zurückgesetzt.");
+                        ? L.F($"Eingesteckt ist Key {actual}, erwartet wird {expected}. Es wurde nichts zurückgesetzt.")
+                        : L.F($"Die Seriennummer des wieder eingesteckten Keys ist nicht lesbar, erwartet wird {expected}. Zur Sicherheit wurde nichts zurückgesetzt."));
                 _logger.LogInformation("Werksreset Versuch {Attempt}: Key eingesteckt, sende Reset", attempt);
-                prompts.Prompt("Key jetzt berühren");
+                prompts.Prompt(L.T("Key jetzt berühren"));
                 var (ok, status) = await Task.Run(() =>
                 {
                     try
@@ -220,11 +221,11 @@ public sealed class YubiKeyHardware : IKeyDevice, IDisposable
                 lastError = status;
                 if (cts.IsCancellationRequested) break;
             }
-            return OperationResult.Fail(DeviceErrors.Timeout, $"Werksreset nicht bestätigt ({lastError}).");
+            return OperationResult.Fail(DeviceErrors.Timeout, L.F($"Werksreset nicht bestätigt ({lastError})."));
         }
         catch (OperationCanceledException)
         {
-            return OperationResult.Fail(DeviceErrors.Timeout, "Zeitüberschreitung beim Werksreset.");
+            return OperationResult.Fail(DeviceErrors.Timeout, L.T("Zeitüberschreitung beim Werksreset."));
         }
         catch (Exception ex)
         {
@@ -251,7 +252,7 @@ public sealed class YubiKeyHardware : IKeyDevice, IDisposable
                 data.SubmitValue(Encoding.UTF8.GetBytes(pin));
                 return true;
             case KeyEntryRequest.TouchRequest:
-                prompts?.Prompt("Bitte den Key berühren.");
+                prompts?.Prompt(L.T("Bitte den Key berühren."));
                 return true;
             case KeyEntryRequest.Release:
                 return true;
@@ -271,10 +272,10 @@ public sealed class YubiKeyHardware : IKeyDevice, IDisposable
             {
                 using var fido = new Fido2Session(device!);
                 if (fido.AuthenticatorInfo.GetOptionValue(AuthenticatorOptions.clientPin) == OptionValue.True)
-                    return OperationResult.Fail(DeviceErrors.PinAlreadySet, "Auf dem Key ist bereits eine PIN gesetzt.");
+                    return OperationResult.Fail(DeviceErrors.PinAlreadySet, L.T("Auf dem Key ist bereits eine PIN gesetzt."));
                 return fido.TrySetPin(Encoding.UTF8.GetBytes(pin))
                     ? OperationResult.Ok()
-                    : OperationResult.Fail(DeviceErrors.PinRejected, "Der Key hat die PIN abgelehnt (z. B. zu kurz oder zu einfach).");
+                    : OperationResult.Fail(DeviceErrors.PinRejected, L.T("Der Key hat die PIN abgelehnt (z. B. zu kurz oder zu einfach)."));
             }, ct);
         }
         catch (Exception ex)
@@ -317,7 +318,7 @@ public sealed class YubiKeyHardware : IKeyDevice, IDisposable
                     fido.VerifyPin(PinUvAuthTokenPermissions.MakeCredential, options.RpId);
                 else
                     fido.VerifyPin();
-                prompts.Prompt("Bitte den Key berühren, sobald er blinkt.");
+                prompts.Prompt(L.T("Bitte den Key berühren, sobald er blinkt."));
                 var data = fido.MakeCredential(p);
                 var authData = data.AuthenticatorData.EncodedAuthenticatorData;
                 var attestation = WebAuthnEncoding.AttestationObject(data.Format, data.EncodedAttestationStatement, authData);
@@ -351,12 +352,12 @@ public sealed class YubiKeyHardware : IKeyDevice, IDisposable
             {
                 using var fido = new Fido2Session(device!);
                 if (fido.AuthenticatorInfo.GetOptionValue(AuthenticatorOptions.setMinPINLength) != OptionValue.True)
-                    return OperationResult.Fail(DeviceErrors.NotSupported, "Der Key unterstützt kein erzwungenes Ändern der PIN (ab Firmware 5.7).");
+                    return OperationResult.Fail(DeviceErrors.NotSupported, L.T("Der Key unterstützt kein erzwungenes Ändern der PIN (ab Firmware 5.7)."));
                 fido.KeyCollector = Collector(pin, null);
                 fido.VerifyPin(PinUvAuthTokenPermissions.AuthenticatorConfiguration);
                 return fido.TrySetPinConfig(null, null, true)
                     ? OperationResult.Ok()
-                    : OperationResult.Fail(DeviceErrors.Failed, "Der Key hat die Einstellung abgelehnt.");
+                    : OperationResult.Fail(DeviceErrors.Failed, L.T("Der Key hat die Einstellung abgelehnt."));
             }, ct);
         }
         catch (Exception ex)

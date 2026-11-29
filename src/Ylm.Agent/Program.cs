@@ -2,6 +2,9 @@ using Microsoft.Extensions.Logging.EventLog;
 using Ylm.Agent;
 using Ylm.Agent.Core;
 
+// Eigene Meldungen (Updates, Kopplung) in der Anzeigesprache von Windows; Aufträge bringen die Sprache des Servers mit.
+using var language = Ylm.Contracts.Localization.L.Use(System.Globalization.CultureInfo.CurrentUICulture.Name);
+
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddWindowsService(o => o.ServiceName = "YubikeyLifecycleManagerAgent");
 if (OperatingSystem.IsWindows())

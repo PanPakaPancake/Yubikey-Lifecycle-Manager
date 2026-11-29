@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Cryptography.X509Certificates;
+using Ylm.Contracts.Localization;
 
 namespace Ylm.Agent.Core;
 
@@ -24,12 +25,12 @@ public static class UpdateSignaturePolicy
         var mustBeSigned = requireSigned || self.Valid || !string.IsNullOrWhiteSpace(trustedSigner);
         if (!mustBeSigned) return null;
         if (!update.Valid || string.IsNullOrEmpty(update.Subject))
-            return "Das Update ist nicht gültig signiert. Abgebrochen.";
+            return L.T("Das Update ist nicht gültig signiert. Abgebrochen.");
         var allowed = new[] { self.Valid ? self.Subject : null, trustedSigner }
             .Where(s => !string.IsNullOrWhiteSpace(s)).Select(Normalize).ToList();
         if (allowed.Count == 0 || allowed.Contains(Normalize(update.Subject)))
             return null;
-        return $"Das Update ist von einem anderen Unterzeichner signiert ({update.Subject}). Abgebrochen.";
+        return L.F($"Das Update ist von einem anderen Unterzeichner signiert ({update.Subject}). Abgebrochen.");
     }
 
     /// <summary>UpgradeCode des Agent-MSI (installer/Package.wxs). Muss bei jeder Version gleich bleiben.</summary>
@@ -44,7 +45,7 @@ public static class UpdateSignaturePolicy
     public static string? CheckProduct(string? upgradeCode) =>
         Guid.TryParse(upgradeCode, out var code) && code == Guid.Parse(AgentUpgradeCode)
             ? null
-            : $"Das Update ist kein Paket des Agents (UpgradeCode {upgradeCode ?? "fehlt"}). Abgebrochen.";
+            : L.F($"Das Update ist kein Paket des Agents (UpgradeCode {upgradeCode ?? L.T("fehlt")}). Abgebrochen.");
 
     /// <summary>Distinguished Name ohne Unterschiede bei Leerzeichen und Groß-/Kleinschreibung.</summary>
     public static string Normalize(string? dn) =>

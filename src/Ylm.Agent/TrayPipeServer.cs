@@ -3,6 +3,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using Ylm.Agent.Core;
 using Ylm.Contracts;
+using Ylm.Contracts.Localization;
 
 namespace Ylm.Agent;
 
@@ -97,7 +98,7 @@ public sealed class TrayPipeServer(AgentConnection connection, AgentUpdater upda
                     case TrayMessageType.SetAutoUpdate when msg.Enabled is { } enabled:
                         var (changed, message) = IsAdministrator(pipe)
                             ? await updater.SetAutoUpdateAsync(enabled)
-                            : (false, "Automatische Updates ändern verlangt Administratorrechte auf diesem PC (Bestätigung per UAC).");
+                            : (false, L.T("Automatische Updates ändern verlangt Administratorrechte auf diesem PC (Bestätigung per UAC)."));
                         await SendAsync(new TrayMessage { Type = TrayMessageType.CommandResult, Text = message, IsError = !changed });
                         break;
                     case TrayMessageType.CheckForUpdate:
