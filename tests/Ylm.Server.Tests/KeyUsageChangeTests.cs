@@ -19,7 +19,7 @@ public sealed class KeyUsageChangeTests : IAsyncLifetime
         _owner = await _app.LoginAsync("owner@home.example", PlatformRole.Owner);
         await _app.WithDbAsync(async db =>
         {
-            var t = new Tenant { EntraTenantId = "tenant-usage", DisplayName = "Contoso GmbH", DefaultDomain = "contoso.com" };
+            var t = new Tenant { EntraTenantId = Guid.NewGuid(), DisplayName = "Contoso GmbH", DefaultDomain = "contoso.com" };
             db.Tenants.Add(t);
             // Selbst registrierter Notfall-Key, landet als persönlicher Key im Inventar.
             var personal = new YubiKey { TenantId = t.Id, SerialNumber = 60_000_001, Status = KeyStatus.Active };
