@@ -485,6 +485,7 @@ const en: Record<string, string> = {
   "Dieser YubiKey (FIDO2)": "This YubiKey (FIDO2)",
   "TOTP-App": "TOTP app",
   "Hardware-Token": "Hardware token",
+  "E-Mail": "Email",
   "keine": "none",
   "Notfallblatt Breakglass": "Break-glass emergency sheet",
   "Gehört zusammen mit dem YubiKey in den versiegelten Umschlag. Nur im Notfall öffnen.": "Belongs in the sealed envelope together with the YubiKey. Open only in an emergency.",

@@ -24,7 +24,7 @@ export interface SheetContext {
 interface Row { id: number; description: string; username: string; password: string; mfa: string }
 
 const MIN_PRINT_ROWS = 6;
-const mfaSuggestions = [tr("Dieser YubiKey (FIDO2)"), tr("TOTP-App"), tr("Hardware-Token"), 'SMS', tr("keine")];
+const mfaSuggestions = [tr("Dieser YubiKey (FIDO2)"), tr("TOTP-App"), tr("Hardware-Token"), 'SMS', tr("E-Mail"), tr("keine")];
 
 // Felder sollen weder im Browser-Verlauf noch im Passwort-Manager landen.
 const noStore = {

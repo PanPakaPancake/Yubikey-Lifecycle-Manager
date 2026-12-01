@@ -7,6 +7,9 @@ Version als Beschreibung des GitHub-Releases (und damit als "Was ist neu" beim U
 Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:".
 -->
 
+## 0.14.2 · 2026-12-01
+- Verbessert: Im Notfallblatt gibt es bei „MFA-Methode“ jetzt auch „E-Mail“ zur Auswahl.
+
 ## 0.14.1 · 2026-12-01
 - Neu: Die Nutzung eines vorhandenen Keys lässt sich nachträglich ändern (Key-Ansicht → „Nutzung ändern …“): persönlich, geteilt oder Breakglass, in jede Richtung. So wird etwa ein selbst registrierter Notfall-Key zum Breakglass-Key und bekommt das Notfallblatt. Geteilt und Breakglass verlangen einen Verwahrer, persönlich geht nur mit höchstens einem Konto auf dem Key. In Entra ändert sich nichts; jede Änderung steht im Audit-Log und ist als Webhook- und Mail-Ereignis abonnierbar. Nötig ist das Recht „Keys registrieren“.
 - Sicherheit: Verlangt ein Tenant die Vier-Augen-Freigabe für Breakglass-Keys, braucht auch das nachträgliche Kennzeichnen als Breakglass eine Freigabe. Einem aktiven Breakglass-Key die Kennzeichnung zu nehmen braucht eine Freigabe, solange der Vier-Augen-Schutz beim Entfernen an ist, damit sich der Schutz nicht durch Umkennzeichnen umgehen lässt.
