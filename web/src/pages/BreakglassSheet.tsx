@@ -5,7 +5,7 @@ import { Info, Modal } from '../ui';
 import { language, locale, tr } from '../i18n';
 
 /**
- * Notfallblatt für den versiegelten Umschlag zum Breakglass-Key.
+ * Breakglassliste für den versiegelten Umschlag zum Breakglass-Key.
  *
  * Wichtig (Vorgabe): Die Eingaben werden nirgends gespeichert. Sie leben nur im React-State dieses Dialogs,
  * gehen nie an das Backend, nicht in localStorage/sessionStorage und nicht in die URL. Beim Schließen sind sie weg.
@@ -24,7 +24,7 @@ export interface SheetContext {
 interface Row { id: number; description: string; username: string; password: string; mfa: string }
 
 const MIN_PRINT_ROWS = 6;
-const mfaSuggestions = [tr("Dieser YubiKey (FIDO2)"), tr("TOTP-App"), tr("Hardware-Token"), 'SMS', tr("keine")];
+const mfaSuggestions = [tr("Dieser YubiKey (FIDO2)"), tr("TOTP-App"), tr("Hardware-Token"), 'SMS', tr("E-Mail"), tr("keine")];
 
 // Felder sollen weder im Browser-Verlauf noch im Passwort-Manager landen.
 const noStore = {
@@ -45,7 +45,7 @@ function printSheet(ctx: SheetContext, rows: Row[], org?: string) {
   const padded = [...filled, ...Array.from({ length: Math.max(0, MIN_PRINT_ROWS - filled.length) }, () => emptyRow())];
   const body = padded.map((r, i) => `<tr><td class="n">${i + 1}</td><td>${escape(r.description)}</td><td class="m">${escape(r.username)}</td><td class="m pw">${escape(r.password)}</td><td>${escape(r.mfa)}</td></tr>`).join('');
   const accounts = ctx.accounts.map((a) => escape(a.userDisplayName ? `${a.userDisplayName} (${a.userPrincipalName})` : a.userPrincipalName)).join('<br>');
-  w.document.write(`<!doctype html><html lang="${language()}"><head><meta charset="utf-8"><title>${escape(tr("Notfallblatt Breakglass"))}</title><style>
+  w.document.write(`<!doctype html><html lang="${language()}"><head><meta charset="utf-8"><title>${escape(tr("Breakglassliste"))}</title><style>
     @page{size:A4 landscape;margin:14mm}
     body{font-family:system-ui,sans-serif;color:#111;margin:0}
     @media screen{body{margin:28px}}
@@ -61,7 +61,7 @@ function printSheet(ctx: SheetContext, rows: Row[], org?: string) {
     .seal div{border-top:1px solid #111;padding-top:4px}
     .foot{margin-top:18px;font-size:10.5px;color:#666}
   </style></head><body>
-    <h1>${escape(tr("Notfallblatt Breakglass"))}${org ? ' · ' + escape(org) : ''}</h1>
+    <h1>${escape(tr("Breakglassliste"))}${org ? ' · ' + escape(org) : ''}</h1>
     <p class="sub">${escape(tr("Gehört zusammen mit dem YubiKey in den versiegelten Umschlag. Nur im Notfall öffnen."))}</p>
     <div class="warn">${escape(tr("VERTRAULICH: Dieses Blatt enthält Zugangsdaten. Nicht kopieren, nicht scannen, nicht fotografieren."))}</div>
     <div class="meta">
@@ -95,13 +95,13 @@ export function BreakglassSheetModal({ context, onClose }: { context: SheetConte
 
   const set = (id: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const close = async () => {
-    if (hasSecrets && !(await confirm({ title: tr("Notfallblatt schließen?"), message: tr("Die Eingaben werden nicht gespeichert und sind danach weg."), confirmLabel: tr("Schließen") }))) return;
+    if (hasSecrets && !(await confirm({ title: tr("Breakglassliste schließen?"), message: tr("Die Eingaben werden nicht gespeichert und sind danach weg."), confirmLabel: tr("Schließen") }))) return;
     setRows([]);
     onClose();
   };
 
   return (
-    <Modal wide title={tr("Notfallblatt für den Umschlag")} onClose={close} footer={<>
+    <Modal wide title={tr("Breakglassliste für den Umschlag")} onClose={close} footer={<>
       <button className="ghost" onClick={() => setRows([emptyRow()])}>{tr("Alles leeren")}</button>
       <button onClick={close}>{tr("Schließen")}</button>
       <button className="primary" onClick={() => setBlocked(!printSheet(context, rows, me.organizationName))}>{tr("Drucken")}</button>

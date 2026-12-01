@@ -9,6 +9,8 @@ Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:
 
 ## 0.14.2 · 2026-12-01
 - Behoben: Bei Zusatzfeldern vom Typ „Auswahl“ ließ sich im Feld „Optionen“ kein Komma tippen, sodass sich mehrere Optionen nicht eintragen ließen. Das gilt für globale Zusatzfelder ebenso wie für eigene und geerbte Zusatzfelder eines Tenants.
+- Verbessert: Das Notfallblatt heißt jetzt „Breakglassliste“, der Button in der Key-Ansicht und im Wizard „Breakglassliste erstellen“.
+- Verbessert: In der Breakglassliste gibt es bei „MFA-Methode“ jetzt auch „E-Mail“ zur Auswahl.
 
 ## 0.14.1 · 2026-12-01
 - Neu: Die Nutzung eines vorhandenen Keys lässt sich nachträglich ändern (Key-Ansicht → „Nutzung ändern …“): persönlich, geteilt oder Breakglass, in jede Richtung. So wird etwa ein selbst registrierter Notfall-Key zum Breakglass-Key und bekommt das Notfallblatt. Geteilt und Breakglass verlangen einen Verwahrer, persönlich geht nur mit höchstens einem Konto auf dem Key. In Entra ändert sich nichts; jede Änderung steht im Audit-Log und ist als Webhook- und Mail-Ereignis abonnierbar. Nötig ist das Recht „Keys registrieren“.

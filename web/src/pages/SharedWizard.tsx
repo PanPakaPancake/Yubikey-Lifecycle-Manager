@@ -187,11 +187,11 @@ export default function SharedWizardPage() {
           {job.pinLetterId && <p>{tr("Laden Sie den PIN-Brief für den Verwahrer jetzt herunter. Die PIN wird nicht gespeichert; der Brief ist 30 Minuten abrufbar.")}</p>}
           <div className="actions">
             {job.pinLetterId && <button className="primary" onClick={() => download('/api/pin-letters/' + job.pinLetterId)}>{tr("PIN-Brief (PDF)")}</button>}
-            {usage === 'Breakglass' && <button onClick={() => setSheet(true)}>{tr("Notfallblatt drucken")}</button>}
+            {usage === 'Breakglass' && <button onClick={() => setSheet(true)}>{tr("Breakglassliste erstellen")}</button>}
             {job.keyId && <Link className="btn" to={'/keys/' + job.keyId}>{tr("Key ansehen")}</Link>}
             <button onClick={restart}>{tr("Nächsten geteilten Key")}</button>
           </div>
-          {usage === 'Breakglass' && <p className="small muted">{tr("Mit dem Notfallblatt notieren Sie weitere Notfallkonten (z. B. Amazon, Registrar) für den versiegelten Umschlag. Es wird nicht gespeichert und lässt sich später an der Key-Ansicht erneut erstellen.")}</p>}
+          {usage === 'Breakglass' && <p className="small muted">{tr("Mit der Breakglassliste notieren Sie weitere Notfallkonten (z. B. Amazon, Registrar) für den versiegelten Umschlag. Es wird nicht gespeichert und lässt sich später an der Key-Ansicht erneut erstellen.")}</p>}
           {sheet && <BreakglassSheetModal context={{ tenantName: tenant?.displayName, serialNumber: preview?.key.serialNumber, custodian,
             accounts: accounts.map((a) => ({ userPrincipalName: a.userPrincipalName, userDisplayName: a.displayName })) }} onClose={() => setSheet(false)} />}
         </Card>
