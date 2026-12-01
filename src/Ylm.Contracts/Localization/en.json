@@ -828,7 +828,7 @@
  "Admin-Consent für die Anmeldung erteilt": "Admin consent granted for sign-in",
  "Berechtigung {0} wurde bei Microsoft Graph nicht gefunden.": "Permission {0} was not found in Microsoft Graph.",
  "Die App-Registrierung der Plattform wurde in diesem Tenant nicht gefunden. Bitte mit einem Admin des Tenants anmelden, in dem die Plattform registriert ist.": "The platform's app registration was not found in this tenant. Please sign in with an admin of the tenant in which the platform is registered.",
- " Das angemeldete Konto braucht die Rolle Globaler Administrator oder Privileged Role Administrator.": " The signed-in account needs the Global Administrator or Privileged Role Administrator role.",
+ " Das angemeldete Konto braucht die Rolle Globaler Administrator oder Administrator für privilegierte Rollen (Privileged Role Administrator). Anwendungsadministrator reicht nicht.": " The signed-in account needs the Global Administrator or Privileged Role Administrator role. Application Administrator is not enough.",
  "Microsoft Graph meldet {0}: {1}.{2}": "Microsoft Graph reports {0}: {1}.{2}",
  "unbekannter Fehler": "unknown error",
  "Die Einrichtung ist bereits abgeschlossen.": "Setup has already been completed.",
@@ -1094,5 +1094,9 @@
  "Version {0} wird installiert. Das Tray-Symbol ist in etwa einer Minute wieder da.": "Version {0} is being installed. The tray icon will be back in about a minute.",
  "Kein Key eingesteckt": "No key plugged in",
  "YubiKey LC Manager: {0}{1}": "YubiKey LC Manager: {0}{1}",
- "Es gibt noch keine Logdateien.": "There are no log files yet."
+ "Es gibt noch keine Logdateien.": "There are no log files yet.",
+ "Unerwarteter Fehler auf dem Server ({0}). Details stehen im Server-Protokoll (docker compose logs server).": "Unexpected error on the server ({0}). Details are in the server log (docker compose logs server).",
+ "Microsoft hat die Anmeldung angenommen, aber das Lesen von Konto und Tenant ist fehlgeschlagen: {0} Bitte neu starten.": "Microsoft accepted the sign-in, but reading the account and tenant failed: {0} Please start again.",
+ "Der Server erreicht Microsoft nicht (login.microsoftonline.com, graph.microsoft.com): {0} Bitte Internetzugang, DNS und Proxy des Servers bzw. von Docker prüfen und neu starten.": "The server cannot reach Microsoft (login.microsoftonline.com, graph.microsoft.com): {0} Please check the internet access, DNS and proxy of the server or Docker and start again.",
+ "Die Anmeldung konnte auf dem Server nicht abgeschlossen werden ({0}: {1}). Details stehen im Server-Protokoll (docker compose logs server). Bitte neu starten.": "The sign-in could not be completed on the server ({0}: {1}). Details are in the server log (docker compose logs server). Please start again."
 }

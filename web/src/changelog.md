@@ -7,6 +7,11 @@ Version als Beschreibung des GitHub-Releases (und damit als "Was ist neu" beim U
 Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:".
 -->
 
+## 0.14.1 · 2026-12-01
+- Behoben: Scheiterte im Einrichtungsassistenten die Microsoft-Anmeldung auf dem Server (z. B. weil der Server Microsoft nicht erreicht), zeigte das Anmeldefenster nur „Fehler 500“ und der Assistent „Kein Anmeldevorgang aktiv“. Jetzt nennen beide Fenster die Ursache, und „Erneut versuchen“ startet sauber neu.
+- Verbessert: Unerwartete Serverfehler erscheinen in der Oberfläche als verständliche Meldung mit Hinweis auf das Server-Protokoll statt als „Fehler 500“.
+- Verbessert: Fehlt beim Anlegen der App-Registrierung die Berechtigung, sagt die Meldung jetzt ausdrücklich, dass Anwendungsadministrator nicht reicht und Globaler Administrator oder Administrator für privilegierte Rollen nötig ist.
+
 ## 0.14.0 · 2026-11-27
 - Neu: Die Oberfläche gibt es jetzt auch auf Englisch. Die Sprache richtet sich zunächst nach dem Browser, lässt sich über das Globus-Symbol (im Menü unten, auf der Anmeldeseite und bei „Passkeys erklärt“) umschalten und wird je Benutzer gespeichert.
 - Neu: Auch Meldungen und Fehlermeldungen des Servers, Exporte (Excel, CSV), PDF-Berichte und die Rollenbeschreibungen erscheinen in der Sprache der Oberfläche.
