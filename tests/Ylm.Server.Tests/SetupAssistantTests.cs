@@ -170,6 +170,22 @@ public sealed class SetupAssistantTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Interactive_sign_in_without_admin_role_names_the_missing_role()
+    {
+        var start = await Json(await _client.PostAsync("/api/setup/signin/interactive", null));
+        var state = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(start.GetProperty("url").GetString()!).Query)["state"].ToString();
+        // So meldet EntraBootstrap ein 403 von Graph (Konto nur Anwendungsadministrator).
+        _app.Bootstrap.SignedInAdminError = new Ylm.Server.Graph.GraphException(
+            "Microsoft Graph meldet 403: Insufficient privileges to complete the operation.. Das angemeldete Konto braucht die Rolle Globaler Administrator oder Administrator für privilegierte Rollen (Privileged Role Administrator). Anwendungsadministrator reicht nicht.", 403, "Authorization_RequestDenied");
+
+        var failed = await Json(await _app.Client().PostAsJsonAsync("/api/setup/signin/complete", new { url = $"http://localhost/?code=abc&state={Uri.EscapeDataString(state)}" }));
+        Assert.Equal("failed", failed.GetProperty("status").GetString());
+        Assert.Contains("Administrator für privilegierte Rollen", failed.GetProperty("message").GetString());
+        var poll = await Json(await _client.PostAsync("/api/setup/signin/poll", null));
+        Assert.Contains("Administrator für privilegierte Rollen", poll.GetProperty("message").GetString());
+    }
+
+    [Fact]
     public async Task Sign_in_provisions_app_and_registers_home_tenant()
     {
         (await _client.PostAsJsonAsync("/api/setup/basics", new { organizationName = "Muster IT", publicBaseUrl = "https://ylm.test" })).EnsureSuccessStatusCode();
