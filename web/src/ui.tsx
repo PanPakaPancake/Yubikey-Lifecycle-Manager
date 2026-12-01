@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './icons';
 import { api, ApiError, statusLabels, type GroupRef, type KeyStatus, type Tenant } from './api';
 import { tr } from './i18n';
@@ -321,34 +322,63 @@ export function SortTh({ label, sortKey, sort, onSort, className }: { label: str
 
 export interface MenuItem { label: string; hint?: string; icon?: IconName; onClick: () => void }
 
-/** Knopf mit aufklappender Auswahl, z. B. für Exporte. Schließt bei Klick daneben und mit Escape. */
+/** Knopf mit aufklappender Auswahl, z. B. für Exporte. Schließt bei Klick daneben und mit Escape.
+ *  Das Menü wird in document.body gezeichnet und fest positioniert, damit es nie hinter Karten mit eigener
+ *  Ebene (Animationen, overflow: hidden) verschwindet. Reicht der Platz unten nicht, klappt es nach oben auf. */
 export function MenuButton({ label, items, icon = 'download', primary }: { label: string; items: MenuItem[]; icon?: IconName; primary?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; up: boolean; maxHeight: number } | null>(null);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
+      if (e instanceof KeyboardEvent) {
+        if (e.key === 'Escape') { setOpen(false); btnRef.current?.focus(); }
+        return;
+      }
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !popRef.current?.contains(t)) setOpen(false);
     };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', close);
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
   }, [open]);
+  useLayoutEffect(() => {
+    if (!open) { setPos(null); return; }
+    const place = () => {
+      const b = btnRef.current?.getBoundingClientRect(), p = popRef.current;
+      if (!b || !p) return;
+      const gap = 6, edge = 8, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      const w = p.offsetWidth, h = p.scrollHeight;
+      const below = vh - b.bottom - gap - edge, above = b.top - gap - edge;
+      const up = h > below && above > below;
+      const maxHeight = Math.max(120, up ? above : below);
+      const left = Math.min(Math.max(edge, b.right - w), vw - w - edge);
+      const top = up ? b.top - gap - Math.min(h, maxHeight) : b.bottom + gap;
+      setPos({ top, left, up, maxHeight });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
+  }, [open]);
   return (
     <div className="menu" ref={ref}>
-      <button type="button" className={primary ? 'primary' : undefined} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={btnRef} type="button" className={primary ? 'primary' : undefined} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name={icon} size={16} />{label}<span className={'menu-caret' + (open ? ' open' : '')} aria-hidden>▾</span>
       </button>
-      {open && (
-        <div className="menu-pop" role="menu">
+      {open && createPortal(
+        <div ref={popRef} className={'menu-pop' + (pos?.up ? ' up' : '')} role="menu"
+          style={pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight } : { top: 0, left: 0, visibility: 'hidden' }}>
           {items.map((i) => (
             <button key={i.label} type="button" role="menuitem" onClick={() => { setOpen(false); i.onClick(); }}>
               {i.icon && <Icon name={i.icon} size={16} />}
               <span><strong>{i.label}</strong>{i.hint && <span className="small muted">{i.hint}</span>}</span>
             </button>
           ))}
-        </div>
-      )}
+        </div>, document.body)}
     </div>
   );
 }
