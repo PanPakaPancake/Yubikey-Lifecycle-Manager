@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './icons';
 import { api, ApiError, statusLabels, type GroupRef, type KeyStatus, type Tenant } from './api';
@@ -409,4 +409,25 @@ export function Donut({ parts, size = 132, thickness = 16, center }: { parts: { 
       {center && <div className="donut-center">{center}</div>}
     </div>
   );
+}
+
+function splitList(text: string): string[] {
+  return text.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+/**
+ * Text field for a comma-separated list. Keeps the typed text as it is (so a trailing comma or space
+ * does not vanish while typing) and reports the parsed list on every change. External changes to the
+ * list replace the text only when they differ from what the current text means.
+ */
+export function ListInput({ value, onChange, ...rest }: { value: string[]; onChange: (list: string[]) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
+  const [text, setText] = useState(() => value.join(', '));
+  const joined = value.join('\u0000');
+  useEffect(() => {
+    if (splitList(text).join('\u0000') !== joined) setText(value.join(', '));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [joined]);
+  return <input {...rest} value={text}
+    onChange={(e) => { setText(e.target.value); onChange(splitList(e.target.value)); }}
+    onBlur={(e) => { setText(splitList(text).join(', ')); rest.onBlur?.(e); }} />;
 }

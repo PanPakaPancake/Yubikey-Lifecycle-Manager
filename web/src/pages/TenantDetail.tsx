@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, fieldTypes, fmtDate, keyFromLabel, type CustomField, type GroupRef, type Profile, type ReminderSettings, type ResolvedField, type Tenant } from '../api';
 import { useCan } from '../auth';
-import { Badge, Card, download, ErrorBox, Field, GroupChips, GroupSearch, Info, Modal, OriginBadge, PageHeader, Spinner, useAction, useApi } from '../ui';
+import { Badge, Card, download, ErrorBox, Field, GroupChips, GroupSearch, Info, ListInput, Modal, OriginBadge, PageHeader, Spinner, useAction, useApi } from '../ui';
 import { useToast } from '../feedback';
 import { BrandingCard } from './Branding';
 import { LetterEditorCard } from './LetterEditor';
@@ -346,7 +346,7 @@ function FieldsCard({ tenantId, editable }: { tenantId: string; editable: boolea
                   </td>
                   <td className="mono">{f.key}</td>
                   <td>{fieldTypes[f.type]}</td>
-                  <td>{f.type === 'Select' && <input value={o.options.join(', ')} disabled={!editable || o.disabled} onChange={(e) => setOv(f, { options: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />}</td>
+                  <td>{f.type === 'Select' && <ListInput value={o.options} disabled={!editable || o.disabled} placeholder={tr("A, B, C")} onChange={(options) => setOv(f, { options })} />}</td>
                   <td><input type="checkbox" checked={o.required} disabled={!editable || o.disabled} onChange={(e) => setOv(f, { required: e.target.checked })} /></td>
                   <td>
                     {editable && (
@@ -371,7 +371,7 @@ function FieldsCard({ tenantId, editable }: { tenantId: string; editable: boolea
                     {Object.entries(fieldTypes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </td>
-                <td>{f.type === 'Select' && <input value={f.options.join(', ')} disabled={!editable} placeholder={tr("A, B, C")} onChange={(e) => updateLocal(i, { options: e.target.value.split(',').map((o) => o.trim()).filter(Boolean) })} />}</td>
+                <td>{f.type === 'Select' && <ListInput value={f.options} disabled={!editable} placeholder={tr("A, B, C")} onChange={(options) => updateLocal(i, { options })} />}</td>
                 <td><input type="checkbox" checked={f.required} disabled={!editable} onChange={(e) => updateLocal(i, { required: e.target.checked })} /></td>
                 <td>{editable && <button className="link" onClick={() => setLocal(localList.filter((_, j) => j !== i))}>{tr("Entfernen")}</button>}</td>
               </tr>

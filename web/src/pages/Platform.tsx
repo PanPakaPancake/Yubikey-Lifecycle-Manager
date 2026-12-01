@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { api, fieldTypes, fmtDate, keyFromLabel, type AgentUpdatePolicy, type CustomField, type GlobalField, type Tenant } from '../api';
 import { useAuth, useCan } from '../auth';
-import { Badge, Card, download, ErrorBox, Info, Modal, PageHeader, Spinner, useAction, useApi } from '../ui';
+import { Badge, Card, download, ErrorBox, Info, ListInput, Modal, PageHeader, Spinner, useAction, useApi } from '../ui';
 import { FieldExplanation } from './TenantDetail';
 import { useConfirm } from '../feedback';
 import { BrandingCard } from './Branding';
@@ -113,7 +113,7 @@ function GlobalFieldsCard({ editable }: { editable: boolean }) {
                     {Object.entries(fieldTypes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </td>
-                <td>{f.type === 'Select' && <input value={f.options.join(', ')} disabled={!editable} placeholder={tr("A, B, C")} onChange={(e) => update(i, { options: e.target.value.split(',').map((o) => o.trim()).filter(Boolean) })} />}</td>
+                <td>{f.type === 'Select' && <ListInput value={f.options} disabled={!editable} placeholder={tr("A, B, C")} onChange={(options) => update(i, { options })} />}</td>
                 <td><input type="checkbox" checked={f.required} disabled={!editable} onChange={(e) => update(i, { required: e.target.checked })} /></td>
                 <td className="small">
                   {!f.id ? <span className="muted">{tr("neu")}</span> : (f.tenantsModified || f.tenantsDisabled) ? (
