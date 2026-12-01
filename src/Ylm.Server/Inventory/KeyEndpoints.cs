@@ -141,7 +141,8 @@ public static class KeyEndpoints
                 Required = ApprovalService.RemovalNeedsApproval(key, key.Tenant),
                 Approvals = (await ApprovalService.OpenRemovalsAsync(db, key.Id)).Select(ApprovalService.ToDto),
             };
-            return Results.Ok(new { key = ToDto(key, includeAll: true), history, removal });
+            var usageChange = await KeyUsageChange.DetailAsync(db, key);
+            return Results.Ok(new { key = ToDto(key, includeAll: true), history, removal, usageChange });
         });
 
         g.MapPatch("/keys/{id:guid}", async (Guid id, UpdateKeyRequest body, CurrentUser cu, YlmDbContext db, KeyService keys, AuditService audit) =>

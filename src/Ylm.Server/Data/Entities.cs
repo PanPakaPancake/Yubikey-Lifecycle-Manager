@@ -442,6 +442,8 @@ public enum ApprovalKind
     Registration = 0,
     /// <summary>Aktiven Breakglass-Key sperren, zurücksetzen oder ein Konto davon entfernen.</summary>
     KeyRemoval = 1,
+    /// <summary>Nutzung eines vorhandenen Keys ändern: zum Breakglass-Key machen oder einen aktiven Breakglass-Key zurückstufen.</summary>
+    UsageChange = 2,
 }
 
 /// <summary>Entfernende Aktion an einem Breakglass-Key, die eine Freigabe braucht.</summary>
@@ -457,6 +459,7 @@ public sealed class RegistrationApproval
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TenantId { get; set; }
+    /// <summary>Registrierung: Breakglass. Nutzung ändern: die neue Nutzung des Keys.</summary>
     public KeyUsage Usage { get; set; } = KeyUsage.Breakglass;
     public ApprovalKind Kind { get; set; } = ApprovalKind.Registration;
     /// <summary>Nur bei <see cref="ApprovalKind.KeyRemoval"/>: welche Aktion freigegeben wird.</summary>

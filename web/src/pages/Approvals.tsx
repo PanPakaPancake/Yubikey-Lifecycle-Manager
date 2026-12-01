@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { api, approvalLabels, fmtDate, removalLabels, type Approval, type ApprovalStatus } from '../api';
+import { api, approvalLabels, fmtDate, removalLabels, usageLabels, type Approval, type ApprovalStatus } from '../api';
 import { useAuth, useCan } from '../auth';
 import { Badge, Empty, ErrorBox, Field, Info, Modal, PageHeader, Spinner, useAction, useApi } from '../ui';
 import { useToast } from '../feedback';
@@ -13,6 +13,7 @@ const tone: Record<ApprovalStatus, 'warn' | 'ok' | 'error' | 'neutral' | 'info'>
 
 /** Was beantragt wurde, als kurzer Text. */
 export function approvalWhat(a: Approval) {
+  if (a.kind === 'UsageChange') return tr("Nutzung → {usage}", { usage: usageLabels[a.usage] });
   return a.kind === 'KeyRemoval' ? `${removalLabels[a.removalAction ?? 'Lock']}` : tr("Registrieren");
 }
 export default function ApprovalsPage() {
@@ -30,7 +31,7 @@ export default function ApprovalsPage() {
       <PageHeader title={tr("Freigaben")} subtitle={<>{tr("Vier-Augen-Freigabe für Breakglass-Keys")}{tenant ? ` · ${tenant.displayName}` : tr(", alle Tenants")}{tr(". Einschalten unter")} <Link to="/tenant">{tr("Tenant-Einstellungen")}</Link>.</>} />
       <ErrorBox error={error} />
       {loading && !data && <Spinner />}
-      {data && data.length === 0 && <Empty>{tr("Keine Freigaben. Anträge entstehen im Wizard „Geteilter Key“, wenn ein Breakglass-Key registriert wird, und an der Key-Ansicht, wenn ein Breakglass-Key gesperrt, zurückgesetzt oder um ein Konto erleichtert werden soll.")}</Empty>}
+      {data && data.length === 0 && <Empty>{tr("Keine Freigaben. Anträge entstehen im Wizard „Geteilter Key“, wenn ein Breakglass-Key registriert wird, an der Key-Ansicht, wenn ein Breakglass-Key gesperrt, zurückgesetzt oder um ein Konto erleichtert werden soll, und wenn ein vorhandener Key zum Breakglass-Key wird oder diese Kennzeichnung verliert.")}</Empty>}
       {data && data.length > 0 && (
         <div className="card table-wrap" style={{ padding: 0 }}>
           <table>
@@ -40,7 +41,7 @@ export default function ApprovalsPage() {
                 const own = a.requestedById === me.user?.id;
                 return (
                   <tr key={a.id}>
-                    <td><Badge tone={a.kind === 'KeyRemoval' ? 'error' : 'info'}>{approvalWhat(a)}</Badge></td>
+                    <td><Badge tone={a.kind === 'KeyRemoval' ? 'error' : a.kind === 'UsageChange' ? 'warn' : 'info'}>{approvalWhat(a)}</Badge></td>
                     <td>{a.userPrincipalNames.map((u) => <div key={u}>{u}</div>)}</td>
                     {!tenantId && <td>{tenantName}</td>}
                     <td>{a.custodian}<div className="small muted">{a.reason}</div></td>
@@ -78,13 +79,18 @@ function DecisionModal({ approval, approve, onClose, onDone }: { approval: Appro
   const toast = useToast();
   const go = () => run(async () => {
     await api.post(`/api/approvals/${approval.id}/${approve ? 'approve' : 'reject'}`, { note });
-    toast.ok(approve ? tr("Freigegeben. Der Antragsteller kann {n} jetzt 24 Stunden lang einmal ausführen.", { n: approval.kind === 'KeyRemoval' ? tr("die Aktion") : tr("die Registrierung") }) : tr("Abgelehnt."));
+    toast.ok(approve ? tr("Freigegeben. Der Antragsteller kann {n} jetzt 24 Stunden lang einmal ausführen.", { n: approval.kind === 'Registration' ? tr("die Registrierung") : tr("die Aktion") }) : tr("Abgelehnt."));
     onDone();
   });
   return (
-    <Modal title={approve ? (approval.kind === 'KeyRemoval' ? tr("Breakglass-Key: {approval} freigeben", { approval: approvalWhat(approval) }) : tr("Breakglass-Registrierung freigeben")) : tr("Antrag ablehnen")} onClose={onClose}
+    <Modal title={approve ? (approval.kind === 'UsageChange' ? tr("Nutzung ändern freigeben") : approval.kind === 'KeyRemoval' ? tr("Breakglass-Key: {approval} freigeben", { approval: approvalWhat(approval) }) : tr("Breakglass-Registrierung freigeben")) : tr("Antrag ablehnen")} onClose={onClose}
       footer={<><button onClick={onClose}>{tr("Abbrechen")}</button><button className={approve ? 'primary' : 'danger'} disabled={busy || (!approve && !note.trim())} onClick={go}>{approve ? tr("Freigeben") : tr("Ablehnen")}</button></>}>
-      {approval.kind === 'KeyRemoval'
+      {approval.kind === 'UsageChange'
+        ? <p>{approval.usage === 'Breakglass'
+          ? tr("{requestedByName} möchte einen vorhandenen Key als Breakglass-Key kennzeichnen. Verwahrer: {custodian}.", { requestedByName: approval.requestedByName, custodian: approval.custodian ?? '–' })
+          : tr("{requestedByName} möchte einem aktiven Breakglass-Key die Kennzeichnung nehmen (neu: {usage}). Danach gilt der Vier-Augen-Schutz beim Sperren und Zurücksetzen nicht mehr.", { requestedByName: approval.requestedByName, usage: usageLabels[approval.usage] })}
+          {approval.userPrincipalNames.length > 0 && <> {tr("Konten auf dem Key:")} <strong>{approval.userPrincipalNames.join(', ')}</strong></>}</p>
+        : approval.kind === 'KeyRemoval'
         ? <p>{tr("{requestedByName} möchte den Breakglass-Key", { requestedByName: approval.requestedByName })} {approval.removalAction === 'RemoveAccount' ? <>{tr("um das Konto")} <strong>{approval.userPrincipalNames.join(', ')}</strong> {tr("erleichtern")}</> : <>{approval.removalAction === 'Reset' ? tr("zurücksetzen") : tr("sperren")}{tr(". Betroffen:")} <strong>{approval.userPrincipalNames.join(', ')}</strong></>}{tr(". Die Passkeys werden danach in Entra gelöscht; der Notfallzugang funktioniert dann nicht mehr. Verwahrer: {n}.", { n: approval.custodian ?? '–' })}</p>
         : <p>{tr("{requestedByName} möchte einen Breakglass-Key für", { requestedByName: approval.requestedByName })} <strong>{approval.userPrincipalNames.join(', ')}</strong> {tr("registrieren. Verwahrer: {custodian}.", { custodian: approval.custodian })}</p>}
       <p className="small muted">{tr("Grund: {reason}", { reason: approval.reason })}</p>

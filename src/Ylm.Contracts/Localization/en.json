@@ -1098,5 +1098,14 @@
  "Unerwarteter Fehler auf dem Server ({0}). Details stehen im Server-Protokoll (docker compose logs server).": "Unexpected error on the server ({0}). Details are in the server log (docker compose logs server).",
  "Microsoft hat die Anmeldung angenommen, aber das Lesen von Konto und Tenant ist fehlgeschlagen: {0} Bitte neu starten.": "Microsoft accepted the sign-in, but reading the account and tenant failed: {0} Please start again.",
  "Der Server erreicht Microsoft nicht (login.microsoftonline.com, graph.microsoft.com): {0} Bitte Internetzugang, DNS und Proxy des Servers bzw. von Docker prüfen und neu starten.": "The server cannot reach Microsoft (login.microsoftonline.com, graph.microsoft.com): {0} Please check the internet access, DNS and proxy of the server or Docker and start again.",
- "Die Anmeldung konnte auf dem Server nicht abgeschlossen werden ({0}: {1}). Details stehen im Server-Protokoll (docker compose logs server). Bitte neu starten.": "The sign-in could not be completed on the server ({0}: {1}). Details are in the server log (docker compose logs server). Please start again."
+ "Die Anmeldung konnte auf dem Server nicht abgeschlossen werden ({0}: {1}). Details stehen im Server-Protokoll (docker compose logs server). Bitte neu starten.": "The sign-in could not be completed on the server ({0}: {1}). Details are in the server log (docker compose logs server). Please start again.",
+ "Nutzung eines Keys geändert": "Key usage changed",
+ "Unbekannte Nutzung.": "Unknown usage.",
+ "Keys im Partnerlager haben keine Nutzung. Bitte den Key zuerst einem Tenant zuweisen.": "Keys in partner stock have no usage. Please assign the key to a tenant first.",
+ "Ausgemusterte Keys lassen sich nicht mehr ändern.": "Retired keys can no longer be changed.",
+ "Der Key ist bereits als „{0}“ gekennzeichnet. Den Verwahrer ändern Sie über „Bearbeiten“.": "The key is already marked as “{0}”. Change the custodian via “Edit”.",
+ "Auf dem Key sind {0} Konten registriert. Ein persönlicher Key gehört genau einer Person; bitte zuerst überzählige Konten entfernen.": "{0} accounts are registered on the key. A personal key belongs to exactly one person; please remove the extra accounts first.",
+ "„{0}“ → „{1}“ braucht in diesem Tenant eine Vier-Augen-Freigabe. Bitte zuerst eine Freigabe beantragen; ein zweiter Admin muss sie erteilen.": "“{0}” → “{1}” requires four-eyes approval in this tenant. Please request an approval first; a second admin has to grant it.",
+ "Die Freigabe gilt für „{0}“ mit Verwahrer „{1}“, nicht für diese Änderung.": "The approval covers “{0}” with custodian “{1}”, not this change.",
+ "Für diese Änderung ist keine Vier-Augen-Freigabe nötig.": "This change does not require four-eyes approval."
 }

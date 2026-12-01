@@ -8,6 +8,8 @@ Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:
 -->
 
 ## 0.14.1 · 2026-12-01
+- Neu: Die Nutzung eines vorhandenen Keys lässt sich nachträglich ändern (Key-Ansicht → „Nutzung ändern …“): persönlich, geteilt oder Breakglass, in jede Richtung. So wird etwa ein selbst registrierter Notfall-Key zum Breakglass-Key und bekommt das Notfallblatt. Geteilt und Breakglass verlangen einen Verwahrer, persönlich geht nur mit höchstens einem Konto auf dem Key. In Entra ändert sich nichts; jede Änderung steht im Audit-Log und ist als Webhook- und Mail-Ereignis abonnierbar. Nötig ist das Recht „Keys registrieren“.
+- Sicherheit: Verlangt ein Tenant die Vier-Augen-Freigabe für Breakglass-Keys, braucht auch das nachträgliche Kennzeichnen als Breakglass eine Freigabe. Einem aktiven Breakglass-Key die Kennzeichnung zu nehmen braucht eine Freigabe, solange der Vier-Augen-Schutz beim Entfernen an ist, damit sich der Schutz nicht durch Umkennzeichnen umgehen lässt.
 - Behoben: Scheiterte im Einrichtungsassistenten die Microsoft-Anmeldung auf dem Server (z. B. weil der Server Microsoft nicht erreicht), zeigte das Anmeldefenster nur „Fehler 500“ und der Assistent „Kein Anmeldevorgang aktiv“. Jetzt nennen beide Fenster die Ursache, und „Erneut versuchen“ startet sauber neu.
 - Verbessert: Unerwartete Serverfehler erscheinen in der Oberfläche als verständliche Meldung mit Hinweis auf das Server-Protokoll statt als „Fehler 500“.
 - Verbessert: Fehlt beim Anlegen der App-Registrierung die Berechtigung, sagt die Meldung jetzt ausdrücklich, dass Anwendungsadministrator nicht reicht und Globaler Administrator oder Administrator für privilegierte Rollen nötig ist.
