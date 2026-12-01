@@ -8,6 +8,7 @@ Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:
 -->
 
 ## 0.14.2 · 2026-12-01
+- Behoben: Bei Zusatzfeldern vom Typ „Auswahl“ ließ sich im Feld „Optionen“ kein Komma tippen, sodass sich mehrere Optionen nicht eintragen ließen. Das gilt für globale Zusatzfelder ebenso wie für eigene und geerbte Zusatzfelder eines Tenants.
 - Verbessert: Das Notfallblatt heißt jetzt „Breakglassliste“, der Button in der Key-Ansicht und im Wizard „Breakglassliste erstellen“.
 - Verbessert: In der Breakglassliste gibt es bei „MFA-Methode“ jetzt auch „E-Mail“ zur Auswahl.
 
