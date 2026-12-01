@@ -62,7 +62,7 @@ export default function KeyDetailPage() {
           {key.inPartnerStock && key.status === 'InStock' && can('ManagePartnerStock') && can('ManageInventory') && <button className="primary" onClick={() => setModal('assign')}>{tr("Einem Tenant zuweisen")}</button>}
           {!key.inPartnerStock && (key.status === 'InStock' || key.status === 'Retired') && can('ManagePartnerStock') && can('ManageInventory')
             && key.registrations.every((r) => r.removedAt) && <button onClick={() => setModal('toPartner')}>{tr("Ins Partnerlager")}</button>}
-          {key.usage === 'Breakglass' && <button onClick={() => setModal('sheet')}>{tr("Notfallblatt drucken")}</button>}
+          {key.usage === 'Breakglass' && <button onClick={() => setModal('sheet')}>{tr("Breakglassliste erstellen")}</button>}
           {key.tenantId && key.status !== 'Retired' && can('RegisterKeys') && <button onClick={() => setModal('usage')}>{tr("Nutzung ändern …")}</button>}
           {can('LockKeys') && key.nextStates.includes('Locked') && <button className="danger" onClick={() => gate('Lock', (a) => { setApprovalId(a); setModal('lock'); })}>{tr("Sperren")}</button>}
           {can('ResetKeys') && key.nextStates.includes('InStock') && key.serialNumber && <button onClick={() => gate('Reset', (a) => { setApprovalId(a); setModal('reset'); })}>{tr("Zurücksetzen …")}</button>}
@@ -196,7 +196,7 @@ interface UsageChangeInfo { approvalRequired: Record<KeyUsage, boolean>; approva
 const usageHints: Record<KeyUsage, string> = {
   Personal: tr("Ein Key, eine Person. Erlaubt, solange höchstens ein Konto auf dem Key registriert ist."),
   Shared: tr("Mehrere Konten auf einem Key, z. B. in der Produktion. Der Key liegt beim Verwahrer."),
-  Breakglass: tr("Notfallzugang. Mit Notfallblatt zum Ausdrucken; sperren, zurücksetzen und Konten entfernen ggf. nur mit Vier-Augen-Freigabe."),
+  Breakglass: tr("Notfallzugang. Mit Breakglassliste zum Ausdrucken; sperren, zurücksetzen und Konten entfernen ggf. nur mit Vier-Augen-Freigabe."),
 };
 
 /**
