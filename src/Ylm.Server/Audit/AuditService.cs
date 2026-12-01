@@ -69,6 +69,8 @@ public static class AuditActions
     public const string BatchCompleted = "batch.completed";
     public const string BatchCancelled = "batch.cancelled";
     public const string KeyCustodianChanged = "key.custodian_changed";
+    /// <summary>Nutzung nachträglich geändert (persönlich, geteilt, Breakglass).</summary>
+    public const string KeyUsageChanged = "key.usage_changed";
     public const string RegistrationRemoved = "registration.removed";
     public const string KeyIdentified = "key.identified";
     public const string ApprovalRequested = "approval.requested";

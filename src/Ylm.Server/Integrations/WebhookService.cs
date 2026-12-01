@@ -38,6 +38,7 @@ public sealed class WebhookService(YlmDbContext db, IHttpClientFactory http, IDa
         new(AuditActions.KeyRetired, L.T("Keys"), L.T("Key ausgemustert")),
         new(AuditActions.KeyIdentified, L.T("Keys"), L.T("Key nacherfasst")),
         new(AuditActions.KeyCustodianChanged, L.T("Keys"), L.T("Verwahrer geändert")),
+        new(AuditActions.KeyUsageChanged, L.T("Keys"), L.T("Nutzung eines Keys geändert")),
         new(AuditActions.RegistrationRemoved, L.T("Keys"), L.T("Konto von geteiltem Key entfernt")),
         new(AuditActions.KeyStockIntake, L.T("Lager"), L.T("Wareneingang")),
         new(AuditActions.KeyAssignedToTenant, L.T("Lager"), L.T("Key einem Tenant zugewiesen")),

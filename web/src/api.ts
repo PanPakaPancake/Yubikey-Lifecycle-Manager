@@ -205,7 +205,7 @@ export const approvalLabels: Record<ApprovalStatus, string> = { Pending: tr("War
 export type RemovalAction = 'Lock' | 'Reset' | 'RemoveAccount';
 export const removalLabels: Record<RemovalAction, string> = { Lock: tr("Sperren"), Reset: tr("Zurücksetzen"), RemoveAccount: tr("Konto entfernen") };
 export interface Approval {
-  id: string; tenantId: string; usage: KeyUsage; kind: 'Registration' | 'KeyRemoval'; removalAction?: RemovalAction | null; registrationId?: string | null; entraUserIds: string[]; userPrincipalNames: string[]; custodian?: string | null; reason: string; status: ApprovalStatus;
+  id: string; tenantId: string; usage: KeyUsage; kind: 'Registration' | 'KeyRemoval' | 'UsageChange'; removalAction?: RemovalAction | null; registrationId?: string | null; entraUserIds: string[]; userPrincipalNames: string[]; custodian?: string | null; reason: string; status: ApprovalStatus;
   requestedById: string; requestedByName: string; requestedAt: string; decidedByName?: string | null; decidedAt?: string | null; decisionNote?: string | null;
   validUntil?: string | null; usedAt?: string | null; keyId?: string | null; expired: boolean;
 }

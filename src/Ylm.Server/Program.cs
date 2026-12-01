@@ -222,6 +222,7 @@ app.MapUsers();
 app.MapRoles();
 app.MapTenants();
 app.MapKeys();
+app.MapKeyUsage();
 app.MapKeyBulk();
 app.MapProfiles();
 app.MapCustomFields();

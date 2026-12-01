@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { api, approvalLabels, fmtDate, lockReasons, removalLabels, usageLabels, type AgentInfo, type Approval, type AuditEntry, type CustomField, type Job, type Registration, type RemovalAction, type YubiKey } from '../api';
+import { api, approvalLabels, fmtDate, lockReasons, removalLabels, usageLabels, type AgentInfo, type Approval, type AuditEntry, type CustomField, type Job, type KeyUsage, type Registration, type RemovalAction, type YubiKey } from '../api';
 import { useAuth, useCan } from '../auth';
 import { BreakglassSheetModal } from './BreakglassSheet';
 import { Badge, Card, ErrorBox, Field, Info, Modal, PageHeader, Spinner, StatusBadge, useAction, useApi, usePolling } from '../ui';
@@ -17,14 +17,15 @@ const sourceLabels: Record<string, string> = {
 export default function KeyDetailPage() {
   const { id } = useParams();
   const can = useCan();
-  const { data, error, reload } = useApi<{ key: YubiKey; history: AuditEntry[]; removal?: { required: boolean; approvals: Approval[] } }>('/api/keys/' + id, [id]);
+  const { data, error, reload } = useApi<{ key: YubiKey; history: AuditEntry[]; removal?: { required: boolean; approvals: Approval[] }; usageChange?: UsageChangeInfo }>('/api/keys/' + id, [id]);
   const key = data?.key;
   const history = data?.history;
   const removal = data?.removal;
+  const usageChange = data?.usageChange;
   const { me } = useAuth();
   // Partnerlager: nur globale Felder.
   const { data: fields } = useApi<CustomField[]>(key ? (key.tenantId ? `/api/tenants/${key.tenantId}/fields` : '/api/fields') : null, [key?.id, key?.tenantId]);
-  const [modal, setModal] = useState<'lock' | 'retire' | 'reset' | 'edit' | 'toPartner' | 'assign' | 'delete' | 'sheet' | null>(null);
+  const [modal, setModal] = useState<'lock' | 'retire' | 'reset' | 'edit' | 'toPartner' | 'assign' | 'delete' | 'sheet' | 'usage' | null>(null);
   // Vier-Augen bei Breakglass-Keys: genutzte Freigabe für Sperren/Zurücksetzen, offener Antrag im Dialog.
   const [approvalId, setApprovalId] = useState<string>();
   const [ask, setAsk] = useState<{ action: RemovalAction; registration?: Registration }>();
@@ -62,6 +63,7 @@ export default function KeyDetailPage() {
           {!key.inPartnerStock && (key.status === 'InStock' || key.status === 'Retired') && can('ManagePartnerStock') && can('ManageInventory')
             && key.registrations.every((r) => r.removedAt) && <button onClick={() => setModal('toPartner')}>{tr("Ins Partnerlager")}</button>}
           {key.usage === 'Breakglass' && <button onClick={() => setModal('sheet')}>{tr("Notfallblatt drucken")}</button>}
+          {key.tenantId && key.status !== 'Retired' && can('RegisterKeys') && <button onClick={() => setModal('usage')}>{tr("Nutzung ändern …")}</button>}
           {can('LockKeys') && key.nextStates.includes('Locked') && <button className="danger" onClick={() => gate('Lock', (a) => { setApprovalId(a); setModal('lock'); })}>{tr("Sperren")}</button>}
           {can('ResetKeys') && key.nextStates.includes('InStock') && key.serialNumber && <button onClick={() => gate('Reset', (a) => { setApprovalId(a); setModal('reset'); })}>{tr("Zurücksetzen …")}</button>}
           {can('RetireKeys') && key.nextStates.includes('Retired') && <button className="danger" onClick={() => setModal('retire')}>{tr("Ausmustern …")}</button>}
@@ -106,7 +108,8 @@ export default function KeyDetailPage() {
               <tr><th>{tr("Modell")}</th><td>{key.model ?? '–'} {key.isFips && <Badge tone="info">{tr("FIPS")}</Badge>}</td></tr>
               <tr><th>{tr("Firmware")}</th><td className="mono">{key.firmwareVersion ?? '–'}</td></tr>
               <tr><th>{tr("AAGUID")}</th><td className="mono small">{key.aaGuid ?? '–'}</td></tr>
-              <tr><th>{tr("Nutzung")}</th><td>{usageLabels[key.usage] ?? key.usage}{key.usage !== 'Personal' && <div className="small">{tr("Verwahrer:")} <strong>{key.custodian ?? '–'}</strong></div>}</td></tr>
+              <tr><th>{tr("Nutzung")}</th><td>{usageLabels[key.usage] ?? key.usage}{key.usage !== 'Personal' && <div className="small">{tr("Verwahrer:")} <strong>{key.custodian ?? '–'}</strong></div>}
+                {usageChange?.approvals.map((a) => <div key={a.id} className="small muted">{tr("Antrag auf „{usage}“: {status}, beantragt von {requestedByName}", { usage: usageLabels[a.usage], status: approvalLabels[a.status], requestedByName: a.requestedByName })}</div>)}</td></tr>
               <tr><th>{tr("PIN-Wechsel erzwungen")}</th><td>{key.pinChangeForced == null ? '–' : key.pinChangeForced ? tr("Ja") : tr("Nein")}</td></tr>
               <tr><th>{tr("Herkunft")}</th><td>{sourceLabels[key.source] ?? key.source}</td></tr>
               <tr><th>{tr("Erfasst")}</th><td>{fmtDate(key.createdAt)}{key.identifiedAt && <div className="small muted">{tr("nacherfasst {identifiedAt}", { identifiedAt: fmtDate(key.identifiedAt) })}</div>}</td></tr>
@@ -141,6 +144,7 @@ export default function KeyDetailPage() {
         onClose={() => setAsk(undefined)} onDone={() => { setAsk(undefined); reload(); }} />}
       {modal === 'toPartner' && <ToPartnerModal keyItem={key} onClose={() => setModal(null)} onDone={() => { reload(); setModal(null); }} />}
       {modal === 'assign' && <AssignModal keyItem={key} onClose={() => setModal(null)} onDone={() => { reload(); setModal(null); }} />}
+      {modal === 'usage' && <UsageModal keyItem={key} info={usageChange} onClose={() => setModal(null)} onDone={(sheet) => { reload(); setModal(sheet ? 'sheet' : null); }} onChanged={reload} />}
       {modal === 'edit' && <EditModal keyItem={key} fields={fields ?? []} onClose={() => setModal(null)} onDone={() => { reload(); setModal(null); }} />}
     </>
   );
@@ -182,6 +186,90 @@ function RemovalApprovalModal({ keyItem, action, registration, pending, onClose,
     <Modal title={tr("Vier-Augen-Freigabe nötig")} onClose={onClose} footer={<><button onClick={onClose}>{tr("Abbrechen")}</button><button className="primary" disabled={busy || !reason.trim()} onClick={submit}>{tr("Freigabe beantragen")}</button></>}>
       <p>{tr("Dies ist ein")} <strong>{tr("Breakglass-Key")}</strong> {tr("(Verwahrer: {n}). „{what}“ löscht Notfallzugänge in Entra und braucht deshalb die Freigabe eines zweiten Admins.", { n: keyItem.custodian ?? '–', what })}</p>
       <Field label={tr("Grund *")} hint={tr("z. B. Key verloren, Ticket 4711")}><input value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
+      <ErrorBox error={error} />
+    </Modal>
+  );
+}
+
+interface UsageChangeInfo { approvalRequired: Record<KeyUsage, boolean>; approvals: Approval[] }
+
+const usageHints: Record<KeyUsage, string> = {
+  Personal: tr("Ein Key, eine Person. Erlaubt, solange höchstens ein Konto auf dem Key registriert ist."),
+  Shared: tr("Mehrere Konten auf einem Key, z. B. in der Produktion. Der Key liegt beim Verwahrer."),
+  Breakglass: tr("Notfallzugang. Mit Notfallblatt zum Ausdrucken; sperren, zurücksetzen und Konten entfernen ggf. nur mit Vier-Augen-Freigabe."),
+};
+
+/**
+ * Nutzung nachträglich ändern (persönlich, geteilt, Breakglass), z. B. für einen selbst registrierten Notfall-Key.
+ * Braucht der Tenant dafür eine Vier-Augen-Freigabe, wird sie hier beantragt und nach Erteilung verwendet.
+ */
+function UsageModal({ keyItem, info, onClose, onDone, onChanged }: {
+  keyItem: YubiKey; info?: UsageChangeInfo; onClose: () => void; onDone: (openSheet: boolean) => void; onChanged: () => void;
+}) {
+  const { me } = useAuth();
+  const toast = useToast();
+  const mineFor = (u: KeyUsage) => info?.approvals.find((a) => a.requestedById === me.user?.id && a.usage === u);
+  // Vorauswahl: ein offener eigener Antrag, sonst die naheliegende Änderung.
+  const firstOwn = info?.approvals.find((a) => a.requestedById === me.user?.id);
+  const [usage, setUsage] = useState<KeyUsage>(firstOwn?.usage ?? (keyItem.usage === 'Breakglass' ? 'Shared' : 'Breakglass'));
+  const [custodian, setCustodian] = useState(firstOwn?.custodian ?? keyItem.custodian ?? '');
+  const [reason, setReason] = useState('');
+  const { busy, error, run } = useAction();
+  const accounts = keyItem.registrations.filter((r) => !r.removedAt).length;
+  const needsCustodian = usage !== 'Personal';
+  const needsApproval = !!info?.approvalRequired[usage];
+  const own = mineFor(usage);
+  const usable = own && own.status === 'Approved' && !own.expired ? own : undefined;
+  const pending = own && own.status === 'Pending' ? own : undefined;
+  const blocked = usage === keyItem.usage || (usage === 'Personal' && accounts > 1) || (needsCustodian && !custodian.trim());
+
+  const change = () => run(async () => {
+    await api.post<YubiKey>(`/api/keys/${keyItem.id}/usage`, { usage, custodian: needsCustodian ? custodian : null, approvalId: usable?.id });
+    toast.ok(tr("Nutzung geändert: {usage}.", { usage: usageLabels[usage] }));
+    onDone(usage === 'Breakglass');
+  });
+  const request = () => run(async () => {
+    await api.post(`/api/keys/${keyItem.id}/usage-approvals`, { usage, custodian: needsCustodian ? custodian : null, reason });
+    toast.ok(tr("Antrag gestellt. Ein zweiter Admin muss ihn unter „Freigaben“ freigeben."));
+    setReason('');
+    onChanged();
+  });
+  const withdraw = () => run(async () => {
+    await api.post(`/api/approvals/${own!.id}/cancel`);
+    toast.ok(tr("Antrag zurückgezogen."));
+    onChanged();
+  });
+
+  let footer: ReactNode;
+  if (pending) footer = <><button className="ghost" disabled={busy} onClick={withdraw}>{tr("Antrag zurückziehen")}</button><button className="primary" onClick={onClose}>{tr("OK")}</button></>;
+  else if (needsApproval && !usable) footer = <><button onClick={onClose}>{tr("Abbrechen")}</button><button className="primary" disabled={busy || blocked || !reason.trim()} onClick={request}>{tr("Freigabe beantragen")}</button></>;
+  else footer = <><button onClick={onClose}>{tr("Abbrechen")}</button><button className="primary" disabled={busy || blocked} onClick={change}>{usage === 'Breakglass' ? tr("Als Breakglass kennzeichnen") : usage === 'Shared' ? tr("Als geteilten Key kennzeichnen") : tr("Als persönlich kennzeichnen")}</button></>;
+
+  return (
+    <Modal title={tr("Nutzung ändern")} onClose={onClose} footer={footer}>
+      <p className="small muted">{tr("Ändert nur die Kennzeichnung im Inventar. Die Passkeys in Entra bleiben unverändert. Aktuell:")} <strong>{usageLabels[keyItem.usage]}</strong>{accounts > 0 && <> {tr("· {n} Konto/Konten auf dem Key", { n: accounts })}</>}</p>
+      <Field label={tr("Neue Nutzung")}>
+        {(['Personal', 'Shared', 'Breakglass'] as KeyUsage[]).map((u) => (
+          <label key={u} className={'choice' + (usage === u ? ' selected' : '')}>
+            <input type="radio" name="key-usage" checked={usage === u} disabled={u === keyItem.usage || !!pending} onChange={() => { setUsage(u); const o = mineFor(u); if (o?.custodian) setCustodian(o.custodian); }} />
+            <span><strong>{usageLabels[u]}</strong>{u === keyItem.usage && <> <span className="muted small">{tr("(aktuell)")}</span></>}<br />
+              <span className="small muted">{usageHints[u]}</span></span>
+          </label>
+        ))}
+      </Field>
+      {usage === 'Personal' && accounts > 1 && <Info tone="warn">{tr("Auf dem Key sind {n} Konten registriert. Ein persönlicher Key gehört genau einer Person; bitte zuerst überzählige Konten entfernen.", { n: accounts })}</Info>}
+      {needsCustodian && <Field label={tr("Verwahrer *")} hint={usage === 'Breakglass' ? tr("Wer den Notfall-Key aufbewahrt, z. B. Tresor IT oder Geschäftsführung") : tr("Wer den geteilten Key aufbewahrt, z. B. Abteilungsleiter")}>
+        <input value={custodian} onChange={(e) => setCustodian(e.target.value)} disabled={!!pending || !!usable} />
+      </Field>}
+      {needsApproval && !pending && !usable && <>
+        <Info tone="warn">{usage === 'Breakglass'
+          ? tr("Dieser Tenant verlangt für Breakglass-Keys eine Vier-Augen-Freigabe. Ein zweiter Admin mit dem Recht „Breakglass freigeben“ muss die Kennzeichnung freigeben.")
+          : tr("Der Key ist ein aktiver Breakglass-Key. Ohne diese Kennzeichnung entfällt der Vier-Augen-Schutz beim Sperren und Zurücksetzen, deshalb muss ein zweiter Admin zustimmen.")}</Info>
+        <Field label={tr("Grund *")} hint={tr("z. B. Notfallkonto wurde selbst registriert, Ticket 4711")}><input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+      </>}
+      {pending && <Info>{tr("Ihr Antrag wartet darauf, dass ein zweiter Admin mit dem Recht „Breakglass freigeben“ ihn unter")} <Link to="/approvals">{tr("Freigaben")}</Link> {tr("freigibt. Danach können Sie die Aktion 24 Stunden lang einmal ausführen.")}
+        <div className="small muted">{tr("Beantragt {requestedAt} · Grund: {reason}", { requestedAt: fmtDate(pending.requestedAt), reason: pending.reason })}</div></Info>}
+      {usable && <Info tone="ok">{tr("Freigegeben von {decidedByName}, gültig bis {validUntil}.", { decidedByName: usable.decidedByName, validUntil: fmtDate(usable.validUntil) })}</Info>}
       <ErrorBox error={error} />
     </Modal>
   );
