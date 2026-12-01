@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Ylm.Agent.Core;
 using Ylm.Contracts;
 using Ylm.Core;
+using Ylm.Server.Audit;
 using Ylm.Server.Data;
 using Ylm.Server.Graph;
 
@@ -270,5 +271,72 @@ public sealed class SharedKeyTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
         Assert.Contains("model_mismatch", await res.Content.ReadAsStringAsync());
         await Json(await _owner.PostAsJsonAsync($"/api/keys/{keyId}/identify", new { agentId, ignoreModelMismatch = true }));
+    }
+
+    [Fact]
+    public async Task Self_registered_key_is_identified_manually_and_confirmed_later_with_the_agent()
+    {
+        _graph.Methods["u-carla"] = [new GraphFido2Method("m-self", "Mein YubiKey", DateTimeOffset.UtcNow.AddDays(-3), SimulatedKeyDevice.SimulatedAaguid, "YubiKey 5 Series")];
+        await Json(await _owner.PostAsync($"/api/tenants/{_tenantId}/sync", null));
+        var keyId = (await Json(await _owner.GetAsync($"/api/keys?tenantId={_tenantId}&needsDetails=true"))).GetProperty("items")[0].GetProperty("id").GetGuid();
+
+        // Plausibilitätsprüfung: Seriennummer und Firmware-Format.
+        var bad = await _owner.PostAsJsonAsync($"/api/keys/{keyId}/identify-manual", new { serialNumber = 0, firmwareVersion = "5.4.3" });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        Assert.Contains("invalid_serial", await bad.Content.ReadAsStringAsync());
+        bad = await _owner.PostAsJsonAsync($"/api/keys/{keyId}/identify-manual", new { serialNumber = 40_000_500, firmwareVersion = "fünf" });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        Assert.Contains("invalid_firmware", await bad.Content.ReadAsStringAsync());
+
+        // Ohne Agent: Angaben von Hand, der Key gilt als manuell erfasst; Sicherheitshinweise nutzen die eingetragene Firmware.
+        var r = await Json(await _owner.PostAsJsonAsync($"/api/keys/{keyId}/identify-manual", new { serialNumber = 40_000_500, firmwareVersion = " 5.4.3 ", model = "YubiKey 5 NFC" }));
+        var key = r.GetProperty("key");
+        Assert.Equal(40_000_500, key.GetProperty("serialNumber").GetInt32());
+        Assert.Equal("5.4.3", key.GetProperty("firmwareVersion").GetString());
+        Assert.Equal("YubiKey 5 NFC", key.GetProperty("model").GetString());
+        Assert.True(key.GetProperty("identifiedManually").GetBoolean());
+        Assert.False(key.GetProperty("needsDetails").GetBoolean());
+        Assert.NotEmpty(key.GetProperty("advisories").EnumerateArray());
+        Assert.Equal(HttpStatusCode.Conflict, (await _owner.PostAsJsonAsync($"/api/keys/{keyId}/identify-manual", new { serialNumber = 40_000_500, firmwareVersion = "5.4.3" })).StatusCode);
+        await _app.WithDbAsync(async db =>
+        {
+            var details = await db.AuditEntries.Where(a => a.Action == AuditActions.KeyIdentified && a.KeyId == keyId).Select(a => a.Details!).SingleAsync();
+            Assert.Contains("\"manual\":true", details);
+        });
+
+        // Später per Agent bestätigen: falsche Seriennummer wird abgelehnt, die richtige ersetzt die Handeingabe.
+        var device = new SimulatedKeyDevice { SerialNumber = 40_000_501, Firmware = "5.7.1" };
+        var (agent, agentId) = await PairAgentAsync(_owner, device);
+        await using var _ = agent;
+        var wrong = await _owner.PostAsJsonAsync($"/api/keys/{keyId}/identify", new { agentId });
+        Assert.Equal(HttpStatusCode.Conflict, wrong.StatusCode);
+        Assert.Contains("serial_mismatch", await wrong.Content.ReadAsStringAsync());
+        device.ReplaceWith(40_000_500, "5.7.1");
+        var confirmed = (await Json(await _owner.PostAsJsonAsync($"/api/keys/{keyId}/identify", new { agentId }))).GetProperty("key");
+        Assert.False(confirmed.GetProperty("identifiedManually").GetBoolean());
+        Assert.Equal("5.7.1", confirmed.GetProperty("firmwareVersion").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await _owner.PostAsJsonAsync($"/api/keys/{keyId}/identify", new { agentId })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Manual_identify_refuses_a_firmware_that_contradicts_the_stock_entry()
+    {
+        _graph.Methods["u-ben"] = [new GraphFido2Method("m-ben", "Bens Key", DateTimeOffset.UtcNow.AddDays(-2), SimulatedKeyDevice.SimulatedAaguid, "YubiKey 5 Series")];
+        await Json(await _owner.PostAsync($"/api/tenants/{_tenantId}/sync", null));
+        var keyId = (await Json(await _owner.GetAsync($"/api/keys?tenantId={_tenantId}&needsDetails=true"))).GetProperty("items")[0].GetProperty("id").GetGuid();
+        var device = new SimulatedKeyDevice { SerialNumber = 40_000_600, Firmware = "5.7.1" };
+        var (agent, agentId) = await PairAgentAsync(_owner, device);
+        await using var _ = agent;
+        await Json(await _owner.PostAsJsonAsync($"/api/tenants/{_tenantId}/keys/intake", new { agentId }));
+
+        var res = await _owner.PostAsJsonAsync($"/api/keys/{keyId}/identify-manual", new { serialNumber = 40_000_600, firmwareVersion = "5.4.3" });
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Contains("details_mismatch", await res.Content.ReadAsStringAsync());
+
+        // Passt die Firmware, wird der Eintrag mit dem Lager-Eintrag zusammengeführt; dessen ausgelesene Angaben bleiben bestätigt.
+        var r = await Json(await _owner.PostAsJsonAsync($"/api/keys/{keyId}/identify-manual", new { serialNumber = 40_000_600, firmwareVersion = "5.7.1" }));
+        Assert.True(r.GetProperty("merged").GetBoolean());
+        Assert.False(r.GetProperty("key").GetProperty("identifiedManually").GetBoolean());
+        Assert.Equal("ben@contoso.com", r.GetProperty("key").GetProperty("registrations")[0].GetProperty("userPrincipalName").GetString());
     }
 }

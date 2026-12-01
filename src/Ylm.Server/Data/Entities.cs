@@ -200,6 +200,8 @@ public sealed class YubiKey
     public string? Custodian { get; set; }
     /// <summary>Zeitpunkt des Nacherfassens (Seriennummer und Firmware eines selbst registrierten Keys per Agent ausgelesen).</summary>
     public DateTimeOffset? IdentifiedAt { get; set; }
+    /// <summary>Von Hand nacherfasst (Seriennummer, Firmware, Modell eingetippt, nicht vom Key ausgelesen). Bleibt gesetzt, bis ein Agent den Key ausliest.</summary>
+    public bool IdentifiedManually { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset StatusChangedAt { get; set; } = DateTimeOffset.UtcNow;
