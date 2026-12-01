@@ -124,7 +124,7 @@ public sealed class SetupService(
         var name = ("Yubikey Lifecycle Manager " + s.OrganizationName).Replace("'", "''").Trim();
         return $$"""
             # Erstellt die App-Registrierung für den Yubikey Lifecycle Manager im Heim-Tenant und erteilt den Admin-Consent.
-            # Ausführen als Globaler Administrator oder Privileged Role Administrator.
+            # Ausführen als Globaler Administrator oder Administrator für privilegierte Rollen (Anwendungsadministrator reicht nicht).
             # Benötigt: Install-Module Microsoft.Graph -Scope CurrentUser
             $ErrorActionPreference = 'Stop'
             Connect-MgGraph -Scopes 'Application.ReadWrite.All', 'AppRoleAssignment.ReadWrite.All', 'DelegatedPermissionGrant.ReadWrite.All' -NoWelcome
@@ -222,6 +222,7 @@ public sealed class SetupService(
         var pending = new SetupSignInStore.PendingDeviceCode(start.DeviceCode, start.UserCode, start.VerificationUri,
             now.AddSeconds(start.ExpiresInSeconds), Math.Max(1, start.IntervalSeconds), now.AddSeconds(Math.Max(1, start.IntervalSeconds)));
         signIns.Pending = pending;
+        signIns.InteractiveFailure = null;
         return pending;
     }
 
@@ -237,6 +238,7 @@ public sealed class SetupService(
         var state = Base64Url(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
         var verifier = Base64Url(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
         var challenge = Base64Url(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(verifier)));
+        signIns.InteractiveFailure = null;
         signIns.Interactive = new SetupSignInStore.PendingInteractive(state, verifier, redirectUri, DateTimeOffset.UtcNow.AddMinutes(15));
         return (bootstrap.BuildAuthorizeUrl(redirectUri, state, challenge), redirectUri, automatic);
     }
@@ -262,11 +264,37 @@ public sealed class SetupService(
         var pending = signIns.TakeInteractive(state);
         if (pending is null)
             return new SignInPollResult("expired", L.T("Dieser Anmeldevorgang ist abgelaufen oder gehört zu einem anderen Versuch. Bitte neu starten."));
-        var redeemed = await bootstrap.RedeemCodeAsync(code, pending.RedirectUri, pending.CodeVerifier, ct);
-        if (redeemed.Status != DeviceCodeStatus.SignedIn)
-            return new SignInPollResult("failed", L.F($"Die Anmeldung ist fehlgeschlagen: {redeemed.Error}"));
-        return await SignedInAsync(redeemed, ct);
+        signIns.InteractiveFailure = null;
+        try
+        {
+            var redeemed = await bootstrap.RedeemCodeAsync(code, pending.RedirectUri, pending.CodeVerifier, ct);
+            if (redeemed.Status != DeviceCodeStatus.SignedIn)
+                return Failed(L.F($"Die Anmeldung ist fehlgeschlagen: {redeemed.Error}"));
+            return await SignedInAsync(redeemed, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            // The state is used up at this point. Without this the popup showed only "Fehler 500" and the assistant
+            // "no sign-in active"; now both name the cause and the admin can start again.
+            logger.LogError(ex, "Setup: Microsoft-Anmeldung konnte nicht abgeschlossen werden");
+            return Failed(SignInErrorText(ex));
+        }
+
+        SignInPollResult Failed(string message)
+        {
+            signIns.InteractiveFailure = message;
+            return new SignInPollResult("failed", message);
+        }
     }
+
+    /// <summary>Readable reason for an unexpected error while completing the sign-in.</summary>
+    internal static string SignInErrorText(Exception ex) => ex switch
+    {
+        Graph.GraphException g => L.F($"Microsoft hat die Anmeldung angenommen, aber das Lesen von Konto und Tenant ist fehlgeschlagen: {g.Message} Bitte neu starten."),
+        HttpRequestException or TaskCanceledException => L.F($"Der Server erreicht Microsoft nicht (login.microsoftonline.com, graph.microsoft.com): {ex.Message} Bitte Internetzugang, DNS und Proxy des Servers bzw. von Docker prüfen und neu starten."),
+        ApiException a => a.Message,
+        _ => L.F($"Die Anmeldung konnte auf dem Server nicht abgeschlossen werden ({ex.GetType().Name}: {ex.Message}). Details stehen im Server-Protokoll (docker compose logs server). Bitte neu starten."),
+    };
 
     private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
@@ -290,6 +318,7 @@ public sealed class SetupService(
         if (signIns.Current is { } current) return new SignInPollResult("signed_in", Admin: current.Admin);
         var pending = signIns.Pending;
         if (pending is null && signIns.Interactive is not null) return new SignInPollResult("pending");
+        if (pending is null && signIns.InteractiveFailure is { } failure) return new SignInPollResult("failed", failure);
         if (pending is null) return new SignInPollResult("expired", L.T("Kein Anmeldevorgang aktiv oder der Code ist abgelaufen. Bitte neu starten."));
         if (DateTimeOffset.UtcNow < pending.NextPollAt) return new SignInPollResult("pending");
 

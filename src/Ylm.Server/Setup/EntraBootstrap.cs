@@ -60,6 +60,17 @@ public sealed class SetupSignInStore
     private PendingDeviceCode? _pending;
     private PendingInteractive? _interactive;
     private SignIn? _signIn;
+    private (string Message, DateTimeOffset At)? _failure;
+
+    /// <summary>
+    /// Why the last interactive sign-in failed on the server (after the state was used up). The assistant's poll shows this
+    /// instead of "no sign-in active", so both windows name the same cause. Kept for 15 minutes.
+    /// </summary>
+    public string? InteractiveFailure
+    {
+        get { lock (_lock) return _failure is { } f && f.At > DateTimeOffset.UtcNow.AddMinutes(-15) ? f.Message : null; }
+        set { lock (_lock) _failure = value is null ? null : (value, DateTimeOffset.UtcNow); }
+    }
 
     public PendingInteractive? Interactive
     {
@@ -104,6 +115,7 @@ public sealed class SetupSignInStore
             _pending = null;
             _interactive = null;
             _signIn = null;
+            _failure = null;
         }
     }
 }
@@ -395,7 +407,7 @@ public sealed class EntraBootstrap(IHttpClientFactory httpFactory, IOptions<YlmO
                 }
                 catch (Exception) { /* not a Graph error body */ }
                 var hint = res.StatusCode == HttpStatusCode.Forbidden
-                    ? L.T(" Das angemeldete Konto braucht die Rolle Globaler Administrator oder Privileged Role Administrator.")
+                    ? L.T(" Das angemeldete Konto braucht die Rolle Globaler Administrator oder Administrator für privilegierte Rollen (Privileged Role Administrator). Anwendungsadministrator reicht nicht.")
                     : "";
                 throw new GraphException(L.F($"Microsoft Graph meldet {(int)res.StatusCode}: {message ?? res.ReasonPhrase}.{hint}"), (int)res.StatusCode, code);
             }

@@ -38,9 +38,13 @@ public sealed class FakeEntraBootstrap : IEntraBootstrap
             : new DeviceCodePoll(DeviceCodeStatus.SignedIn, "delegated-token", DateTimeOffset.UtcNow.AddHours(1)));
     }
 
+    /// <summary>Simulates a failure while reading the signed-in admin (e.g. no connection to Microsoft Graph).</summary>
+    public Exception? SignedInAdminError { get; set; }
+
     public Task<SignedInAdmin> GetSignedInAdminAsync(string accessToken, CancellationToken ct = default)
     {
         Assert.Equal("delegated-token", accessToken);
+        if (SignedInAdminError is not null) throw SignedInAdminError;
         return Task.FromResult(new SignedInAdmin("admin@contoso.com", "Admin Contoso", TenantId, "Contoso GmbH", "contoso.com"));
     }
 
@@ -138,6 +142,47 @@ public sealed class SetupAssistantTests : IAsyncLifetime
         // Der Assistent im ursprünglichen Fenster sieht die Anmeldung beim nächsten Abfragen.
         var poll = await Json(await _client.PostAsync("/api/setup/signin/poll", null));
         Assert.Equal("signed_in", poll.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Interactive_sign_in_failure_on_server_is_readable_in_both_windows()
+    {
+        var start = await Json(await _client.PostAsync("/api/setup/signin/interactive", null));
+        var state = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(start.GetProperty("url").GetString()!).Query)["state"].ToString();
+        _app.Bootstrap.SignedInAdminError = new HttpRequestException("Name or service not known (graph.microsoft.com:443)");
+
+        // Popup: no empty 500 but a readable reason.
+        var anonymous = _app.Client();
+        var failed = await Json(await anonymous.PostAsJsonAsync("/api/setup/signin/complete", new { url = $"http://localhost/?code=abc&state={Uri.EscapeDataString(state)}" }));
+        Assert.Equal("failed", failed.GetProperty("status").GetString());
+        Assert.Contains("erreicht Microsoft nicht", failed.GetProperty("message").GetString());
+
+        // Assistant: the same reason instead of "no sign-in active".
+        var poll = await Json(await _client.PostAsync("/api/setup/signin/poll", null));
+        Assert.Equal("failed", poll.GetProperty("status").GetString());
+        Assert.Contains("erreicht Microsoft nicht", poll.GetProperty("message").GetString());
+
+        // Starting again clears the old failure.
+        _app.Bootstrap.SignedInAdminError = null;
+        await Json(await _client.PostAsync("/api/setup/signin/interactive", null));
+        var pending = await Json(await _client.PostAsync("/api/setup/signin/poll", null));
+        Assert.Equal("pending", pending.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Interactive_sign_in_without_admin_role_names_the_missing_role()
+    {
+        var start = await Json(await _client.PostAsync("/api/setup/signin/interactive", null));
+        var state = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(start.GetProperty("url").GetString()!).Query)["state"].ToString();
+        // So meldet EntraBootstrap ein 403 von Graph (Konto nur Anwendungsadministrator).
+        _app.Bootstrap.SignedInAdminError = new Ylm.Server.Graph.GraphException(
+            "Microsoft Graph meldet 403: Insufficient privileges to complete the operation.. Das angemeldete Konto braucht die Rolle Globaler Administrator oder Administrator für privilegierte Rollen (Privileged Role Administrator). Anwendungsadministrator reicht nicht.", 403, "Authorization_RequestDenied");
+
+        var failed = await Json(await _app.Client().PostAsJsonAsync("/api/setup/signin/complete", new { url = $"http://localhost/?code=abc&state={Uri.EscapeDataString(state)}" }));
+        Assert.Equal("failed", failed.GetProperty("status").GetString());
+        Assert.Contains("Administrator für privilegierte Rollen", failed.GetProperty("message").GetString());
+        var poll = await Json(await _client.PostAsync("/api/setup/signin/poll", null));
+        Assert.Contains("Administrator für privilegierte Rollen", poll.GetProperty("message").GetString());
     }
 
     [Fact]
