@@ -97,7 +97,7 @@ public sealed class DemoModeTests : IDisposable
             Assert.True(await db.Keys.AnyAsync(k => k.Source == KeySource.EntraSync), "selbst registrierte Keys aus dem Sync");
             Assert.True(await db.Keys.AnyAsync(k => k.Usage == KeyUsage.Breakglass && k.Registrations.Count == 2));
             Assert.True(await db.Keys.AnyAsync(k => k.Usage == KeyUsage.Shared && k.Custodian != null));
-            Assert.True(await db.Todos.AnyAsync(t => t.Status == TodoStatus.Open));
+            Assert.True(await db.Batches.AnyAsync(b => b.IsRequest && b.Status == BatchStatus.Open && b.Items.Count > 0));
             // Contoso zeigt eine fehlgeschlagene Prüfung mit „Jetzt beheben“.
             var contoso = await db.Tenants.SingleAsync(t => t.EntraTenantId == DemoData.ContosoTenantId);
             Assert.Contains(TenantCheckIds.AaguidsAllowed, contoso.LastChecksJson);

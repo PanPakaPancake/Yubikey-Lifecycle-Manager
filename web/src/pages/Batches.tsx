@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, batchStatusLabels, fmtDate, type Batch, type BatchCandidate, type BatchStatus, type BatchSummary, type Profile } from '../api';
 import { Badge, Card, Empty, ErrorBox, Field, GroupSearch, Info, PageHeader, Spinner, useAction, useApi, useLiveSearch } from '../ui';
 import { RegisterModes } from '../register';
 import { ChooseTenant, useTenant } from '../tenant';
-import { tr } from '../i18n';
+import { locale, tr } from '../i18n';
 
 const statusTone: Record<BatchStatus, 'info' | 'ok' | 'neutral'> = { Open: 'info', Completed: 'ok', Cancelled: 'neutral' };
 
@@ -12,22 +12,37 @@ export function BatchStatusBadge({ status }: { status: BatchStatus }) {
   return <Badge tone={statusTone[status]}>{batchStatusLabels[status]}</Badge>;
 }
 
-/** Stapelregistrierung: Übersicht der Stapel des gewählten Tenants. */
+/** Stapelregistrierung: Übersicht der Stapel des gewählten Tenants, auch der Anfragen aus Ticketsystem und Erinnerungen. */
 export default function BatchesPage() {
   const { tenantId, tenant } = useTenant();
-  const { data, error, loading } = useApi<BatchSummary[]>(tenantId ? `/api/tenants/${tenantId}/batches` : null, [tenantId]);
+  const [params, setParams] = useSearchParams();
+  const requestsOnly = params.get('requests') === '1';
+  const { data: all, error, loading } = useApi<BatchSummary[]>(tenantId ? `/api/tenants/${tenantId}/batches` : null, [tenantId]);
+  const data = requestsOnly ? all?.filter((b) => b.isRequest) : all;
+  const openRequests = all?.filter((b) => b.isRequest && b.status === 'Open').length ?? 0;
   return (
     <>
       <PageHeader
         title={tr("Stapelregistrierung")}
-        subtitle={tr("Viele Personen nacheinander mit Keys versorgen: Liste aus Gruppe, CSV oder Suche, dann Key für Key einstecken.")}
+        subtitle={tr("Viele Personen nacheinander mit Keys versorgen: Liste aus Gruppe, CSV oder Suche, dann Key für Key einstecken. Ein Ticketsystem kann Stapel über die API anlegen.")}
         actions={tenantId && <Link className="btn primary" to="/batches/new">{tr("Neuer Stapel")}</Link>}
       />
       <RegisterModes />
       {!tenantId && <ChooseTenant purpose={tr("Für Stapel")} />}
+      {tenantId && (
+        <div className="toolbar">
+          <div className="tabs" role="tablist">
+            <button className={!requestsOnly ? 'selected' : ''} onClick={() => setParams({}, { replace: true })}>{tr("Alle Stapel")}</button>
+            <button className={requestsOnly ? 'selected' : ''} onClick={() => setParams({ requests: '1' }, { replace: true })}>
+              {tr("Anfragen")}{openRequests > 0 && <> <Badge tone="warn">{openRequests}</Badge></>}
+            </button>
+          </div>
+        </div>
+      )}
+      {tenantId && requestsOnly && <p className="small muted">{tr("Anfragen legt ein Ticketsystem über die API an (")}<code>{tr("POST /api/v1/batches")}</code>{tr(", Recht „Stapel anlegen“ unter")} <Link to="/platform">{tr("Globale Einstellungen")}</Link>{tr(") oder eine Erinnerung für Personen ohne Ersatz-Key. Bekommt eine Person ihren Key auf anderem Weg, ist sie in der Anfrage automatisch erledigt.")}</p>}
       <ErrorBox error={error} />
       {loading && !data && <Spinner />}
-      {tenantId && data && data.length === 0 && <Empty>{tr("Für {displayName} gibt es noch keinen Stapel.", { displayName: tenant?.displayName })}</Empty>}
+      {tenantId && data && data.length === 0 && <Empty>{requestsOnly ? tr("Für {displayName} gibt es keine Anfragen.", { displayName: tenant?.displayName }) : tr("Für {displayName} gibt es noch keinen Stapel.", { displayName: tenant?.displayName })}</Empty>}
       {data && data.length > 0 && (
         <div className="card table-wrap" style={{ padding: 0 }}>
           <table>
@@ -35,8 +50,8 @@ export default function BatchesPage() {
             <tbody>
               {data.map((b) => (
                 <tr key={b.id}>
-                  <td><Link to={'/batches/' + b.id}>{b.name}</Link></td>
-                  <td className="muted">{b.source ?? '–'}</td>
+                  <td><Link to={'/batches/' + b.id}>{b.name}</Link>{b.dueDate && b.status === 'Open' && <div className="small muted">{tr("fällig {n}", { n: new Date(b.dueDate).toLocaleDateString(locale()) })}</div>}</td>
+                  <td className="muted">{b.source ?? '–'}{b.ticketId && <div className="small">{b.ticketUrl ? <a href={b.ticketUrl} target="_blank" rel="noreferrer">{b.ticketId}</a> : b.ticketId}</div>}</td>
                   <td><BatchStatusBadge status={b.status} /></td>
                   <td style={{ minWidth: 180 }}><BatchProgress counts={b.counts} /></td>
                   <td className="small">{fmtDate(b.createdAt)}<br /><span className="muted">{b.createdByName}</span></td>

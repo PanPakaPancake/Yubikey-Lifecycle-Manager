@@ -51,9 +51,9 @@ public sealed class WebhookService(YlmDbContext db, IHttpClientFactory http, IDa
         new(AuditActions.ApprovalRequested, L.T("Vier-Augen"), L.T("Freigabe beantragt")),
         new(AuditActions.ApprovalApproved, L.T("Vier-Augen"), L.T("Freigabe erteilt")),
         new(AuditActions.ApprovalRejected, L.T("Vier-Augen"), L.T("Freigabe abgelehnt")),
-        new(AuditActions.TodoCreated, L.T("ToDo-Liste"), L.T("ToDo angelegt")),
-        new(AuditActions.TodoCompleted, L.T("ToDo-Liste"), L.T("ToDo erledigt")),
-        new(AuditActions.TodoCancelled, L.T("ToDo-Liste"), L.T("ToDo zurückgezogen")),
+        new(AuditActions.BatchRequestCreated, L.T("Stapel"), L.T("Anfrage angelegt (Person soll einen Key bekommen)")),
+        new(AuditActions.BatchRequestCompleted, L.T("Stapel"), L.T("Anfrage erledigt (Person hat ihren Key)")),
+        new(AuditActions.BatchRequestCancelled, L.T("Stapel"), L.T("Anfrage zurückgezogen")),
         new(AuditActions.BatchCompleted, L.T("Stapel"), L.T("Stapelregistrierung abgeschlossen")),
         new(AuditActions.ReminderUnusedKeys, L.T("Erinnerungen"), L.T("Keys lange nicht benutzt")),
         new(AuditActions.ReminderNoSpareKey, L.T("Erinnerungen"), L.T("Personen ohne Ersatz-Key")),
@@ -77,6 +77,18 @@ public sealed class WebhookService(YlmDbContext db, IHttpClientFactory http, IDa
     ]);
 
     private static readonly HashSet<string> Exposed = Catalog.Select(c => c.Type).ToHashSet();
+
+    /// <summary>Frühere Ereignisnamen (ToDo-Liste bis 0.14.2) und ihre Nachfolger.</summary>
+    public static readonly IReadOnlyDictionary<string, string> RenamedEvents = new Dictionary<string, string>
+    {
+        ["todo.created"] = AuditActions.BatchRequestCreated,
+        ["todo.completed"] = AuditActions.BatchRequestCompleted,
+        ["todo.cancelled"] = AuditActions.BatchRequestCancelled,
+    };
+
+    /// <summary>Bekannte Ereignisse einer Auswahl; frühere Namen werden auf ihre Nachfolger umgestellt.</summary>
+    public static List<string> NormalizeEvents(IEnumerable<string>? events) =>
+        (events ?? []).Select(e => RenamedEvents.GetValueOrDefault(e, e)).Where(Exposed.Contains).Distinct().ToList();
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public string Protect(string secret) => dataProtection.CreateProtector(SecretPurpose).Protect(secret);

@@ -151,7 +151,7 @@ function presets(catalog: ApiScopeInfo[]) {
   const read = catalog.filter((s) => !s.write).map((s) => s.id);
   return [
     { id: 'read', label: tr("Nur lesen"), scopes: read },
-    { id: 'todo', label: tr("Lesen + ToDo"), scopes: [...read, 'todos.write'] },
+    { id: 'batches', label: tr("Lesen + Stapel anlegen"), scopes: [...read, 'batches.write'] },
     { id: 'all', label: tr("Lesen + Schreiben"), scopes: catalog.map((s) => s.id).filter((id) => !SEPARATE.includes(id)) },
   ];
 }
@@ -256,7 +256,7 @@ function ApiKeysCard() {
   return (
     <Card title={<span id="api">{tr("API-Schlüssel")}</span>} className="mt" actions={<a className="small" href="/api/docs" target="_blank" rel="noreferrer">{tr("API-Dokumentation")}</a>}>
       <p className="muted small" style={{ marginTop: 0 }}>
-        {tr("Externe Tools (z. B. Ticketsystem, RMM, SIEM) nutzen")} <code>{tr("/api/v1")}</code> {tr("mit dem Header")} <code>{tr("X-Api-Key")}</code>{tr(". Jeder Schlüssel bekommt eigene Rechte, ähnlich wie eine Rolle: z. B. nur lesen für alle Tenants, nur lesen für einen Tenant, oder lesen und schreiben. Schreiben heißt: Personen auf die")} <Link to="/todos">{tr("ToDo-Liste")}</Link> {tr("setzen, Tags und Zusatzfelder pflegen und Keys sperren. Zurücksetzen, Ausmustern und Löschen gibt es über die API nicht. Jede Änderung über die API steht im Audit-Log mit dem Schlüssel als Akteur. Mit dem Parameter")} <code>{tr("tenant")}</code> {tr("(ID oder Domain) fragt ein Tool gezielt einen Tenant ab;")} <code>{tr("GET /api/v1/me")}</code> {tr("zeigt Tenants und Rechte des Schlüssels.")}
+        {tr("Externe Tools (z. B. Ticketsystem, RMM, SIEM) nutzen")} <code>{tr("/api/v1")}</code> {tr("mit dem Header")} <code>{tr("X-Api-Key")}</code>{tr(". Jeder Schlüssel bekommt eigene Rechte, ähnlich wie eine Rolle: z. B. nur lesen für alle Tenants, nur lesen für einen Tenant, oder lesen und schreiben. Schreiben heißt: Personen, die einen Key bekommen sollen, als")} <Link to="/batches?requests=1">{tr("Stapel")}</Link> {tr("anlegen (z. B. aus einem Ticket), Tags und Zusatzfelder pflegen und Keys sperren. Zurücksetzen, Ausmustern und Löschen gibt es über die API nicht. Jede Änderung über die API steht im Audit-Log mit dem Schlüssel als Akteur. Mit dem Parameter")} <code>{tr("tenant")}</code> {tr("(ID oder Domain) fragt ein Tool gezielt einen Tenant ab;")} <code>{tr("GET /api/v1/me")}</code> {tr("zeigt Tenants und Rechte des Schlüssels.")}
       </p>
       {created && <Info tone="ok">{tr("Neuer Schlüssel, nur jetzt sichtbar:")} <code style={{ wordBreak: 'break-all' }}>{created}</code> <button className="link" onClick={() => void navigator.clipboard?.writeText(created)}>{tr("Kopieren")}</button></Info>}
       <form onSubmit={(e) => { e.preventDefault(); create(); }}>

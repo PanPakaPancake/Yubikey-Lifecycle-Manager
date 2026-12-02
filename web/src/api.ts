@@ -193,7 +193,11 @@ export interface BatchItem {
   note?: string | null; completedAt?: string | null; completedByName?: string | null; pinLetterId?: string | null; pinLetterAvailable: boolean;
 }
 
-export interface BatchSummary { id: string; name: string; source?: string | null; status: BatchStatus; createdAt: string; createdByName?: string | null; completedAt?: string | null; counts: BatchCounts }
+export interface BatchSummary {
+  id: string; name: string; source?: string | null; status: BatchStatus; createdAt: string; createdByName?: string | null; completedAt?: string | null; counts: BatchCounts;
+  /** Angelegt von einem Ticketsystem (API) oder einer Erinnerung; früher ToDo-Liste. */
+  isRequest: boolean; ticketId?: string | null; ticketUrl?: string | null; note?: string | null; dueDate?: string | null;
+}
 
 export interface Batch extends BatchSummary { tenantId: string; defaultProfileId: string; items: BatchItem[] }
 
@@ -218,10 +222,3 @@ export interface Approval {
   validUntil?: string | null; usedAt?: string | null; keyId?: string | null; expired: boolean;
 }
 
-export type TodoStatus = 'Open' | 'Done' | 'Cancelled';
-export const todoLabels: Record<TodoStatus, string> = { Open: tr("Offen"), Done: tr("Erledigt"), Cancelled: tr("Zurückgezogen") };
-export interface Todo {
-  id: string; tenantId: string; tenantName?: string | null; entraUserId: string; userPrincipalName: string; userDisplayName?: string | null; department?: string | null;
-  ticketId?: string | null; ticketUrl?: string | null; note?: string | null; profileId?: string | null; profileName?: string | null; dueDate?: string | null;
-  status: TodoStatus; source: string; createdAt: string; createdByName?: string | null; completedAt?: string | null; completedByName?: string | null; keyId?: string | null; cancelReason?: string | null;
-}

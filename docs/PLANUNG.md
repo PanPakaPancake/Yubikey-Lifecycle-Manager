@@ -174,7 +174,7 @@ Quelle zur Firmware: [YubiKey 5.7 Firmware Specifics](https://docs.yubico.com/ha
 - **Später:**
   - Webhooks für Ereignisse (Key registriert, gesperrt, …)
   - NinjaRMM über die Webhooks (Entscheidung 19.11.2026: keine eigene Anbindung)
-  - ToDo-Liste: Ein Ticketsystem kann Nutzer, die einen Key bekommen sollen, in eine Registrierungs-Warteschlange pushen. Das ist die einzige schreibende API-Funktion.
+  - ToDo-Liste: Ein Ticketsystem kann Nutzer, die einen Key bekommen sollen, in eine Registrierungs-Warteschlange pushen. Das ist die einzige schreibende API-Funktion. (Seit 0.14.3 legt das Ticketsystem dafür einen Stapel der Stapelregistrierung an; die eigene ToDo-Liste ist entfallen.)
 
 ## 9. Roadmap
 

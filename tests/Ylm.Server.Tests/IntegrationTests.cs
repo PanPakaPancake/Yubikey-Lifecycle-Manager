@@ -12,7 +12,7 @@ using Ylm.Server.Integrations;
 
 namespace Ylm.Server.Tests;
 
-/// <summary>V2: ToDo-Liste über die API, Webhooks, Mail-Berichte.</summary>
+/// <summary>V2: Stapel aus dem Ticketsystem über die API (früher ToDo-Liste), Webhooks, Mail-Berichte.</summary>
 public sealed class IntegrationTests : IAsyncLifetime
 {
     private readonly TestApp _app = new();
@@ -41,10 +41,10 @@ public sealed class IntegrationTests : IAsyncLifetime
         });
     }
 
-    public Task DisposeAsync()
+    public async Task DisposeAsync()
     {
+        foreach (var a in _agents) await a.DisposeAsync();
         _app.Dispose();
-        return Task.CompletedTask;
     }
 
     private static async Task<JsonElement> Json(HttpResponseMessage res)
@@ -64,84 +64,160 @@ public sealed class IntegrationTests : IAsyncLifetime
 
     private async Task RunWebhooksAsync() => await _app.Services.GetRequiredService<IntegrationJobs>().RunWebhooksAsync(CancellationToken.None);
 
+    private async Task<Guid> PairAgentAsync(int serial)
+    {
+        var device = new SimulatedKeyDevice { SerialNumber = serial };
+        var code = (await Json(await _owner.PostAsync("/api/agents/pairing-codes", null))).GetProperty("code").GetString()!;
+        var agent = _app.CreateAgent(device);
+        _agents.Add(agent);
+        Assert.True((await agent.PairAsync("https://ylm.test", code, CancellationToken.None)).Ok);
+        for (var i = 0; i < 100 && agent.Status.Connection != BackendConnectionState.Connected; i++) await Task.Delay(100);
+        return (await Json(await _owner.GetAsync("/api/agents")))[0].GetProperty("id").GetGuid();
+    }
+
+    private readonly List<IAsyncDisposable> _agents = [];
+
+    private async Task RegisterAsync(string entraUserId, Guid agentId)
+    {
+        var profileId = (await Json(await _owner.GetAsync($"/api/profiles?tenantId={_tenantId}")))[0].GetProperty("id").GetGuid();
+        var job = await Json(await _owner.PostAsJsonAsync($"/api/tenants/{_tenantId}/registrations", new { entraUserId, profileId, agentId, performReset = false }));
+        for (var i = 0; i < 100 && (await Json(await _owner.GetAsync($"/api/jobs/{job.GetProperty("id")}"))).GetProperty("state").GetString() == "Running"; i++) await Task.Delay(100);
+    }
+
     [Fact]
-    public async Task Ticket_system_pushes_todos_and_registration_completes_them()
+    public async Task Ticket_system_creates_request_batches_and_registration_completes_them()
     {
         var readOnly = await ApiClientAsync(false);
-        var denied = await readOnly.PostAsJsonAsync("/api/v1/todos", new { tenant = "contoso.com", userPrincipalName = "anna@contoso.com" });
+        var denied = await readOnly.PostAsJsonAsync("/api/v1/batches", new { tenant = "contoso.com", people = new[] { new { userPrincipalName = "anna@contoso.com" } } });
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await readOnly.GetAsync("/api/v1/batches")).StatusCode);
 
         var ticket = await ApiClientAsync(true);
-        var noTenant = await ticket.PostAsJsonAsync("/api/v1/todos", new { userPrincipalName = "anna@contoso.com" });
-        Assert.Equal(HttpStatusCode.OK, (await ticket.GetAsync("/api/v1/todos")).StatusCode);
-        // Mit einem Tenant gilt ein Schlüssel für alle Tenants auch ohne Angabe; mit zweien braucht es die Angabe.
-        Assert.Equal(HttpStatusCode.Created, noTenant.StatusCode);
-        var unknown = await ticket.PostAsJsonAsync("/api/v1/todos", new { tenant = "contoso.com", userPrincipalName = "niemand@contoso.com" });
+        var unknown = await ticket.PostAsJsonAsync("/api/v1/batches", new { tenant = "contoso.com", people = new[] { new { userPrincipalName = "anna@contoso.com" }, new { userPrincipalName = "niemand@contoso.com" } } });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, unknown.StatusCode);
+        Assert.Contains("niemand@contoso.com", await unknown.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, (await ticket.PostAsJsonAsync("/api/v1/batches", new { tenant = "contoso.com", ticketUrl = "ftp://x", people = new[] { new { userPrincipalName = "anna@contoso.com" } } })).StatusCode);
 
+        // Ein Ticket mit zwei Personen: ein Stapel. Ohne Tenant reicht bei einem einzigen Tenant der Schlüssel.
+        var created = await ticket.PostAsJsonAsync("/api/v1/batches", new
+        {
+            ticketId = "INC-4711", ticketUrl = "https://tickets.example/INC-4711", note = "Neue Mitarbeitende", dueDate = "2027-01-04", profile = "Standard",
+            people = new[] { new { userPrincipalName = "anna@contoso.com" }, new { userPrincipalName = "ben@contoso.com" } },
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var batch = await Json(created);
+        var batchId = batch.GetProperty("id").GetString();
+        Assert.Equal("Ticket INC-4711", batch.GetProperty("name").GetString());
+        Assert.True(batch.GetProperty("isRequest").GetBoolean());
+        Assert.Equal("Standard", batch.GetProperty("profile").GetString());
+        Assert.Equal(2, batch.GetProperty("people").GetArrayLength());
+
+        // Gleiches Ticket erneut: kein zweiter Stapel, Ben nicht doppelt.
+        var again = await ticket.PostAsJsonAsync("/api/v1/batches", new { ticketId = "INC-4711", people = new[] { new { userPrincipalName = "ben@contoso.com" } } });
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(batchId, (await Json(again)).GetProperty("id").GetString());
+        Assert.Equal(2, (await Json(again)).GetProperty("people").GetArrayLength());
+
+        // In der Oberfläche ein Stapel wie jeder andere, mit Ticket.
+        var list = await Json(await _owner.GetAsync($"/api/tenants/{_tenantId}/batches"));
+        var summary = Assert.Single(list.EnumerateArray());
+        Assert.Equal("INC-4711", summary.GetProperty("ticketId").GetString());
+        Assert.Equal("Open", summary.GetProperty("status").GetString());
+
+        // Ben bekommt seinen Key im Einzel-Wizard: im Stapel automatisch erledigt.
+        await RegisterAsync("u-ben", await PairAgentAsync(50_000_001));
+        var loaded = await Json(await ticket.GetAsync($"/api/v1/batches/{batchId}"));
+        var ben = loaded.GetProperty("people").EnumerateArray().First(p => p.GetProperty("userPrincipalName").GetString() == "ben@contoso.com");
+        Assert.Equal("Done", ben.GetProperty("status").GetString());
+        Assert.Equal("50000001", ben.GetProperty("keySerialNumber").GetString());
+        Assert.Single((await Json(await ticket.GetAsync("/api/v1/batches?ticketId=INC-4711"))).EnumerateArray());
+        Assert.Empty((await Json(await ticket.GetAsync("/api/v1/batches?ticketId=INC-0000"))).EnumerateArray());
+
+        // Anna zieht das Ticketsystem zurück: Stapel ist damit abgeschlossen.
+        var anna = loaded.GetProperty("people").EnumerateArray().First(p => p.GetProperty("userPrincipalName").GetString() == "anna@contoso.com").GetProperty("id").GetString();
+        Assert.Equal(HttpStatusCode.Forbidden, (await readOnly.DeleteAsync($"/api/v1/batches/{batchId}/people/{anna}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ticket.DeleteAsync($"/api/v1/batches/{batchId}/people/{anna}?reason=Storniert")).StatusCode);
+        var closed = await Json(await ticket.GetAsync($"/api/v1/batches/{batchId}"));
+        Assert.Equal("Completed", closed.GetProperty("status").GetString());
+        Assert.Equal("Storniert", closed.GetProperty("people").EnumerateArray().First(p => p.GetProperty("id").GetString() == anna).GetProperty("note").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await ticket.DeleteAsync($"/api/v1/batches/{batchId}/people/{anna}")).StatusCode);
+
+        // Ein weiterer Stapel lässt sich ganz abbrechen.
+        var other = await Json(await ticket.PostAsJsonAsync("/api/v1/batches", new { people = new[] { new { userPrincipalName = "anna@contoso.com" } } }));
+        Assert.Equal("Anfrage: Anna Beispiel", other.GetProperty("name").GetString());
+        Assert.Equal(HttpStatusCode.NoContent, (await ticket.DeleteAsync($"/api/v1/batches/{other.GetProperty("id").GetString()}?reason=doppelt")).StatusCode);
+        Assert.Equal("Cancelled", (await Json(await ticket.GetAsync($"/api/v1/batches/{other.GetProperty("id").GetString()}"))).GetProperty("status").GetString());
+
+        await _app.WithDbAsync(async db =>
+        {
+            var actions = await db.AuditEntries.Select(e => e.Action).ToListAsync();
+            Assert.Contains("batch.request_created", actions);
+            Assert.Contains("batch.request_completed", actions);
+            Assert.Contains("batch.request_cancelled", actions);
+        });
+
+        // Schreibend nur die bewusst freigegebenen Funktionen (Stapel anlegen, Inventar pflegen, sperren, HTTPS-Zertifikat tauschen); kein Reset, Ausmustern, Löschen.
+        var openapi = await (await _app.Client().GetAsync("/openapi/v1.json")).Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(openapi);
+        string[] allowedWrites = ["post /api/v1/batches", "delete /api/v1/batches/{id}", "delete /api/v1/batches/{id}/people/{personId}",
+            "post /api/v1/todos", "delete /api/v1/todos/{id}", "patch /api/v1/keys/{id}", "post /api/v1/keys/{id}/lock", "put /api/v1/certificate"];
+        foreach (var path in doc.RootElement.GetProperty("paths").EnumerateObject())
+            foreach (var op in path.Value.EnumerateObject().Where(o => o.Name is "post" or "put" or "patch" or "delete"))
+                Assert.Contains($"{op.Name} {path.Name}", allowedWrites);
+        // Die frühere ToDo-API ist als veraltet gekennzeichnet.
+        Assert.True(doc.RootElement.GetProperty("paths").GetProperty("/api/v1/todos").GetProperty("post").GetProperty("deprecated").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Deprecated_todo_api_still_works_on_batches()
+    {
+        var ticket = await ApiClientAsync(true);
         var created = await ticket.PostAsJsonAsync("/api/v1/todos", new { tenant = "contoso.com", userPrincipalName = "ben@contoso.com", ticketId = "INC-4711", ticketUrl = "https://tickets.example/INC-4711", note = "Neuer Mitarbeiter", profile = "Standard" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal("true", created.Headers.GetValues("Deprecation").Single());
         var todo = await Json(created);
         Assert.Equal("Open", todo.GetProperty("status").GetString());
         Assert.Equal("Standard", todo.GetProperty("profile").GetString());
+        Assert.Equal("INC-4711", todo.GetProperty("ticketId").GetString());
         Assert.StartsWith("API: Ticketsystem", todo.GetProperty("source").GetString());
         var duplicate = await ticket.PostAsJsonAsync("/api/v1/todos", new { tenant = "contoso.com", userPrincipalName = "ben@contoso.com", ticketId = "INC-4712" });
         Assert.Equal(HttpStatusCode.OK, duplicate.StatusCode);
         Assert.Equal(todo.GetProperty("id").GetString(), (await Json(duplicate)).GetProperty("id").GetString());
+        var annaTodo = await Json(await ticket.PostAsJsonAsync("/api/v1/todos", new { userPrincipalName = "anna@contoso.com" }));
 
-        // In der Oberfläche
-        var list = await Json(await _owner.GetAsync($"/api/todos?tenantId={_tenantId}"));
-        Assert.Equal(2, list.GetArrayLength());
+        // Jedes ToDo ist ein Stapel in der Oberfläche.
+        var batches = await Json(await _owner.GetAsync($"/api/tenants/{_tenantId}/batches"));
+        Assert.Equal(2, batches.GetArrayLength());
+        Assert.All(batches.EnumerateArray(), b => Assert.True(b.GetProperty("isRequest").GetBoolean()));
+        Assert.Equal(todo.GetProperty("batchId").GetString(), (await Json(await ticket.GetAsync($"/api/v1/batches/{todo.GetProperty("batchId").GetString()}"))).GetProperty("id").GetString());
 
-        // Registrierung für Ben erledigt sein ToDo automatisch.
-        var device = new SimulatedKeyDevice { SerialNumber = 50_000_001 };
-        var code = (await Json(await _owner.PostAsync("/api/agents/pairing-codes", null))).GetProperty("code").GetString()!;
-        await using var agent = _app.CreateAgent(device);
-        Assert.True((await agent.PairAsync("https://ylm.test", code, CancellationToken.None)).Ok);
-        for (var i = 0; i < 100 && agent.Status.Connection != BackendConnectionState.Connected; i++) await Task.Delay(100);
-        var agentId = (await Json(await _owner.GetAsync("/api/agents")))[0].GetProperty("id").GetGuid();
-        var profileId = (await Json(await _owner.GetAsync($"/api/profiles?tenantId={_tenantId}")))[0].GetProperty("id").GetGuid();
-        var job = await Json(await _owner.PostAsJsonAsync($"/api/tenants/{_tenantId}/registrations", new { entraUserId = "u-ben", profileId, agentId, performReset = false }));
-        for (var i = 0; i < 100 && (await Json(await _owner.GetAsync($"/api/jobs/{job.GetProperty("id")}"))).GetProperty("state").GetString() == "Running"; i++) await Task.Delay(100);
+        await RegisterAsync("u-ben", await PairAgentAsync(50_000_002));
         var done = await Json(await ticket.GetAsync($"/api/v1/todos/{todo.GetProperty("id").GetString()}"));
         Assert.Equal("Done", done.GetProperty("status").GetString());
-        Assert.Equal("50000001", done.GetProperty("keySerialNumber").GetString());
-        var byTicket = await Json(await ticket.GetAsync("/api/v1/todos?ticketId=INC-4711"));
-        Assert.Single(byTicket.EnumerateArray());
+        Assert.Equal("50000002", done.GetProperty("keySerialNumber").GetString());
+        Assert.Single((await Json(await ticket.GetAsync("/api/v1/todos?ticketId=INC-4711"))).EnumerateArray());
+        Assert.Single((await Json(await ticket.GetAsync("/api/v1/todos?status=Open"))).EnumerateArray());
 
-        // Annas ToDo zieht das Ticketsystem zurück.
-        var annaTodo = (await Json(await _owner.GetAsync($"/api/todos?tenantId={_tenantId}")))[0].GetProperty("id").GetString();
-        Assert.Equal(HttpStatusCode.Forbidden, (await readOnly.DeleteAsync($"/api/v1/todos/{annaTodo}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await ticket.DeleteAsync($"/api/v1/todos/{annaTodo}?reason=Storniert")).StatusCode);
-        Assert.Empty((await Json(await _owner.GetAsync($"/api/todos?tenantId={_tenantId}"))).EnumerateArray());
-
-        // Schreibend nur die bewusst freigegebenen Funktionen (ToDo, Inventar pflegen, sperren, HTTPS-Zertifikat tauschen); kein Reset, Ausmustern, Löschen.
-        var openapi = await (await _app.Client().GetAsync("/openapi/v1.json")).Content.ReadAsStringAsync();
-        using var doc = JsonDocument.Parse(openapi);
-        string[] allowedWrites = ["post /api/v1/todos", "delete /api/v1/todos/{id}", "patch /api/v1/keys/{id}", "post /api/v1/keys/{id}/lock", "put /api/v1/certificate"];
-        foreach (var path in doc.RootElement.GetProperty("paths").EnumerateObject())
-            foreach (var op in path.Value.EnumerateObject().Where(o => o.Name is "post" or "put" or "patch" or "delete"))
-                Assert.Contains($"{op.Name} {path.Name}", allowedWrites);
+        Assert.Equal(HttpStatusCode.NoContent, (await ticket.DeleteAsync($"/api/v1/todos/{annaTodo.GetProperty("id").GetString()}?reason=Storniert")).StatusCode);
+        var cancelled = await Json(await ticket.GetAsync($"/api/v1/todos/{annaTodo.GetProperty("id").GetString()}"));
+        Assert.Equal("Cancelled", cancelled.GetProperty("status").GetString());
+        Assert.Equal("Storniert", cancelled.GetProperty("cancelReason").GetString());
+        Assert.Empty((await Json(await ticket.GetAsync("/api/v1/todos?status=Open"))).EnumerateArray());
     }
 
     [Fact]
-    public async Task Todos_become_a_batch()
+    public async Task Old_webhook_event_names_are_mapped()
     {
-        await Json(await _owner.PostAsJsonAsync($"/api/tenants/{_tenantId}/todos", new { userPrincipalName = "anna@contoso.com", ticketId = "T-1" }));
-        await Json(await _owner.PostAsJsonAsync($"/api/tenants/{_tenantId}/todos", new { entraUserId = "u-ben" }));
-        var todos = await Json(await _owner.GetAsync($"/api/todos?tenantId={_tenantId}"));
-        var profileId = (await Json(await _owner.GetAsync($"/api/profiles?tenantId={_tenantId}")))[0].GetProperty("id").GetGuid();
-        var batch = await Json(await _owner.PostAsJsonAsync($"/api/tenants/{_tenantId}/todos/batch",
-            new { todoIds = todos.EnumerateArray().Select(t => t.GetProperty("id").GetGuid()), defaultProfileId = profileId }));
-        var loaded = await Json(await _owner.GetAsync($"/api/batches/{batch.GetProperty("id").GetGuid()}"));
-        Assert.Equal(2, loaded.GetProperty("items").GetArrayLength());
+        var created = await Json(await _owner.PostAsJsonAsync("/api/integrations/webhooks",
+            new { name = "Alt", url = "https://hooks.example/ylm", events = new[] { "todo.created", "todo.completed" }, allTenants = true }));
+        Assert.Equal(["batch.request_created", "batch.request_completed"], created.GetProperty("webhook").GetProperty("events").EnumerateArray().Select(e => e.GetString()));
     }
 
     [Fact]
     public async Task Webhooks_deliver_signed_events_and_retry()
     {
         var created = await Json(await _owner.PostAsJsonAsync("/api/integrations/webhooks",
-            new { name = "Ticketsystem", url = "https://hooks.example/ylm", events = new[] { "todo.created", "todo.cancelled" }, allTenants = true }));
+            new { name = "Ticketsystem", url = "https://hooks.example/ylm", events = new[] { "batch.request_created", "batch.request_cancelled" }, allTenants = true }));
         var secret = created.GetProperty("secret").GetString()!;
         var hookId = created.GetProperty("webhook").GetProperty("id").GetGuid();
         Assert.StartsWith("whsec_", secret);
@@ -152,12 +228,13 @@ public sealed class IntegrationTests : IAsyncLifetime
         Assert.True(_app.Http.Calls.TryDequeue(out var testCall));
         Assert.Equal("webhook.test", testCall.Headers["X-YLM-Event"]);
 
-        await Json(await _owner.PostAsJsonAsync($"/api/tenants/{_tenantId}/todos", new { userPrincipalName = "anna@contoso.com", ticketId = "T-9" }));
+        var ticket = await ApiClientAsync(true);
+        var request = await Json(await ticket.PostAsJsonAsync("/api/v1/batches", new { ticketId = "T-9", people = new[] { new { userPrincipalName = "anna@contoso.com" } } }));
         await Json(await _owner.PostAsJsonAsync($"/api/tenants/{_tenantId}/approvals", new { entraUserIds = new[] { "u-ben" }, custodian = "Tresor", reason = "x" })); // nicht abonniert
         await RunWebhooksAsync();
         Assert.True(_app.Http.Calls.TryDequeue(out var call));
         Assert.Empty(_app.Http.Calls);
-        Assert.Equal("todo.created", call.Headers["X-YLM-Event"]);
+        Assert.Equal("batch.request_created", call.Headers["X-YLM-Event"]);
         Assert.Equal(WebhookService.Sign(secret, call.Headers["X-YLM-Timestamp"], call.Body), call.Headers["X-YLM-Signature"]);
         using (var payload = JsonDocument.Parse(call.Body))
         {
@@ -168,13 +245,13 @@ public sealed class IntegrationTests : IAsyncLifetime
 
         // Fehler: Wiederholung später, nichts doppelt.
         _app.Http.Respond = (_, _) => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
-        var todoId = (await Json(await _owner.GetAsync($"/api/todos?tenantId={_tenantId}")))[0].GetProperty("id").GetGuid();
-        await Json(await _owner.PostAsJsonAsync($"/api/todos/{todoId}/cancel", new { reason = "doppelt" }));
+        var itemId = request.GetProperty("people")[0].GetProperty("id").GetGuid();
+        await Json(await _owner.PostAsync($"/api/batches/{request.GetProperty("id").GetGuid()}/items/{itemId}/skip", null));
         await RunWebhooksAsync();
         await RunWebhooksAsync();
         Assert.Single(_app.Http.Calls);
         var deliveries = await Json(await _owner.GetAsync($"/api/integrations/webhooks/{hookId}/deliveries"));
-        var failed = deliveries.EnumerateArray().First(d => d.GetProperty("eventType").GetString() == "todo.cancelled");
+        var failed = deliveries.EnumerateArray().First(d => d.GetProperty("eventType").GetString() == "batch.request_cancelled");
         Assert.Equal("Pending", failed.GetProperty("status").GetString());
         Assert.Equal(503, failed.GetProperty("lastStatusCode").GetInt32());
 
@@ -220,7 +297,8 @@ public sealed class IntegrationTests : IAsyncLifetime
         Assert.Contains("Notfallkonto", alert.Mail.Text);
 
         // Nicht ausgewähltes Ereignis: keine Mail. Der Webhook-Weg bekommt nichts.
-        await Json(await _owner.PostAsJsonAsync($"/api/tenants/{_tenantId}/todos", new { userPrincipalName = "anna@contoso.com" }));
+        var ticket = await ApiClientAsync(true);
+        await Json(await ticket.PostAsJsonAsync("/api/v1/batches", new { people = new[] { new { userPrincipalName = "anna@contoso.com" } } }));
         await RunWebhooksAsync();
         Assert.Empty(_app.Mail.Sent);
         Assert.Empty(_app.Http.Calls);

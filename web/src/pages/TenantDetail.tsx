@@ -203,7 +203,7 @@ function ReminderFields({ value, editable, onChange }: { value: ReminderSettings
       {value.noSpareKey && (
         <label className="check" style={{ margin: '0 0 8px 26px' }}>
           <input type="checkbox" checked={value.createTodos} disabled={!editable} onChange={(e) => set({ createTodos: e.target.checked })} />
-          <span>{tr("Dafür automatisch ein ToDo anlegen")}<br /><span className="small muted">{tr("Landet auf der ToDo-Liste und erledigt sich, sobald die Person einen zweiten Key bekommt.")}</span></span>
+          <span>{tr("Diese Personen automatisch in einen Stapel eintragen")}<br /><span className="small muted">{tr("Landet im Stapel „Ersatz-Keys (Erinnerung)“ unter Registrieren → Stapel und erledigt sich je Person, sobald sie einen zweiten Key bekommt.")}</span></span>
         </label>
       )}
       {row('leavers', tr("Ausgeschiedene Personen mit aktivem Key"), tr("Konto in Entra deaktiviert oder gelöscht, der Key gilt aber noch als ausgegeben. Dann Key zurückholen, zurücksetzen oder ausmustern."))}

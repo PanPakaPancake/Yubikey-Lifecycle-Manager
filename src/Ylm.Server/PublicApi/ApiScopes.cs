@@ -23,10 +23,10 @@ public static class ApiScopes
     public const string InventoryRead = "inventory.read";
     public const string AssignmentsRead = "assignments.read";
     public const string ReportsRead = "reports.read";
-    public const string TodosRead = "todos.read";
+    public const string BatchesRead = "batches.read";
     public const string AuditRead = "audit.read";
     public const string InventoryWrite = "inventory.write";
-    public const string TodosWrite = "todos.write";
+    public const string BatchesWrite = "batches.write";
     public const string KeysLock = "keys.lock";
     public const string CertificateWrite = "certificate.write";
 
@@ -35,10 +35,10 @@ public static class ApiScopes
         new(InventoryRead, L.T("Inventar"), L.T("Inventar lesen"), L.T("Tenants, Keys mit Seriennummer, Firmware, Status, Tags, Zusatzfeldern und Registrierungen."), false),
         new(AssignmentsRead, L.T("Inventar"), L.T("Zuweisungen lesen"), L.T("Wer hat welchen Key (Person, Verwahrer, Konten auf dem Key)."), false),
         new(ReportsRead, L.T("Berichte"), L.T("Kennzahlen lesen"), L.T("Kennzahlen wie Bestand nach Status und Abdeckung der Zielgruppe, dazu die Keys mit Yubico-Sicherheitshinweis."), false),
-        new(TodosRead, L.T("ToDo-Liste"), L.T("ToDo-Liste lesen"), L.T("Offene und erledigte ToDos (Personen, die einen Key bekommen sollen)."), false),
+        new(BatchesRead, L.T("Stapel"), L.T("Stapel lesen"), L.T("Stapelregistrierungen mit ihren Personen und deren Stand, z. B. ob die Person aus einem Ticket ihren Key schon hat."), false),
         new(AuditRead, L.T("Audit-Log"), L.T("Audit-Log lesen"), L.T("Einträge des Audit-Logs, z. B. für ein SIEM. Einträge ohne Tenant nur bei Schlüsseln für alle Tenants."), false),
         new(InventoryWrite, L.T("Inventar"), L.T("Inventar pflegen"), L.T("Tags, Zusatzfelder und Notiz eines Keys ändern. Ändert nichts in Entra."), true),
-        new(TodosWrite, L.T("ToDo-Liste"), L.T("ToDo-Liste schreiben"), L.T("Personen auf die ToDo-Liste setzen und offene ToDos zurückziehen."), true),
+        new(BatchesWrite, L.T("Stapel"), L.T("Stapel anlegen"), L.T("Personen, die einen Key bekommen sollen, als Stapel anlegen (z. B. aus einem Ticket) und offene Personen oder Stapel zurückziehen. Registriert selbst keinen Key."), true),
         new(KeysLock, L.T("Keys"), L.T("Keys sperren"), L.T("Key sperren, z. B. bei Verlust. Entfernt den Passkey der Person in Entra, die Person kann sich mit dem Key nicht mehr anmelden."), true),
         new(CertificateWrite, L.T("Plattform"), L.T("HTTPS-Zertifikat tauschen"), L.T("Das eigene HTTPS-Zertifikat der Plattform lesen und durch ein neues ersetzen, z. B. automatisch aus der Firmen-PKI. Nur für Schlüssel mit allen Tenants."), true),
     ]);
@@ -47,13 +47,20 @@ public static class ApiScopes
 
     public static IReadOnlyList<string> ReadOnly => Catalog.Where(s => !s.Write).Select(s => s.Id).ToList();
 
-    /// <summary>Rechte bisheriger Schlüssel: alles Lesende, das es vor den Schlüsselrechten gab, plus ToDo schreiben, wenn erlaubt.</summary>
+    /// <summary>Rechte bisheriger Schlüssel: alles Lesende, das es vor den Schlüsselrechten gab, plus Stapel anlegen (früher ToDo schreiben), wenn erlaubt.</summary>
     public static List<string> Legacy(bool allowTodoWrite) =>
-        allowTodoWrite ? [InventoryRead, AssignmentsRead, ReportsRead, TodosRead, TodosWrite] : [InventoryRead, AssignmentsRead, ReportsRead, TodosRead];
+        allowTodoWrite ? [InventoryRead, AssignmentsRead, ReportsRead, BatchesRead, BatchesWrite] : [InventoryRead, AssignmentsRead, ReportsRead, BatchesRead];
+
+    /// <summary>Frühere Namen von Rechten (ToDo-Liste bis 0.14.2), damit ältere Skripte beim Anlegen von Schlüsseln weiter funktionieren.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Renamed = new Dictionary<string, string>
+    {
+        ["todos.read"] = BatchesRead,
+        ["todos.write"] = BatchesWrite,
+    };
 
     public static List<string> Normalize(IEnumerable<string>? scopes)
     {
-        var list = (scopes ?? []).Select(s => s.Trim().ToLowerInvariant()).Where(s => s.Length > 0).Distinct().ToList();
+        var list = (scopes ?? []).Select(s => s.Trim().ToLowerInvariant()).Where(s => s.Length > 0).Select(s => Renamed.GetValueOrDefault(s, s)).Distinct().ToList();
         var unknown = list.Where(s => Catalog.All(c => c.Id != s)).ToList();
         if (unknown.Count > 0) throw ApiException.BadRequest("invalid_scope", L.F($"Unbekanntes Recht: {string.Join(", ", unknown)}."));
         if (list.Count == 0) throw ApiException.BadRequest("invalid_scope", L.T("Bitte mindestens ein Recht auswählen."));
