@@ -174,6 +174,29 @@ public sealed class KeyService(YlmDbContext db, IGraphClientFactory graphFactory
         return CustomFieldInheritance.Resolve(defs.Where(f => f.TenantId == null).Select(f => f.ToDef()), overrides, defs.Where(f => f.TenantId != null).Select(f => f.ToDef()));
     }
 
+    /// <summary>
+    /// Active field specs for several tenants at once (null = partner stock, only global fields), with two queries
+    /// instead of two per tenant. Used for the tag chips in the inventory list.
+    /// </summary>
+    /// <returns>Specs per tenant id; the partner stock is under <see cref="Guid.Empty"/>.</returns>
+    public static async Task<Dictionary<Guid, IReadOnlyList<CustomFieldSpec>>> FieldSpecsForAsync(YlmDbContext db, IEnumerable<Guid?> tenantIds, CancellationToken ct = default)
+    {
+        var ids = tenantIds.Distinct().ToList();
+        var real = ids.Where(i => i is not null).Select(i => i!.Value).ToList();
+        var defs = await db.CustomFields.AsNoTracking().Where(f => f.TenantId == null || real.Contains(f.TenantId!.Value)).ToListAsync(ct);
+        var overrides = await db.CustomFieldOverrides.AsNoTracking().Where(o => real.Contains(o.TenantId)).ToListAsync(ct);
+        var global = defs.Where(f => f.TenantId == null).Select(f => f.ToDef()).ToList();
+        var result = new Dictionary<Guid, IReadOnlyList<CustomFieldSpec>>();
+        foreach (var id in ids)
+        {
+            var ov = id is null ? new Dictionary<Guid, CustomFieldOverrideSpec>()
+                : overrides.Where(o => o.TenantId == id).ToDictionary(o => o.FieldId, o => o.ToSpec());
+            var local = id is null ? [] : defs.Where(f => f.TenantId == id).Select(f => f.ToDef());
+            result[id ?? Guid.Empty] = CustomFieldInheritance.Resolve(global, ov, local).Where(f => f.IsActive).Select(f => f.Spec).ToList();
+        }
+        return result;
+    }
+
     /// <summary>Active field specs of a tenant (disabled global fields left out).</summary>
     public async Task<IReadOnlyList<CustomFieldSpec>> FieldSpecsAsync(Guid? tenantId, CancellationToken ct = default) =>
         (await ResolveFieldsAsync(tenantId, ct)).Where(f => f.IsActive).Select(f => f.Spec).ToList();

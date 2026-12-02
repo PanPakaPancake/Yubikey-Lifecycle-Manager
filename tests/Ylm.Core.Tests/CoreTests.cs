@@ -462,6 +462,50 @@ public class CustomFieldInheritanceTests
         var g = Def(G1, "nummer", CustomFieldType.Number);
         Assert.Empty(CustomFieldInheritance.Apply(g.Spec, new(false, null, null, ["x"])).Options);
     }
+
+    [Fact]
+    public void Tenant_can_hide_a_global_field_from_the_tags()
+    {
+        var g = Def(G1, "herkunft", CustomFieldType.Select, false, "LOG-IN", "Shop");
+        Assert.True(g.Spec.ShowAsTag);
+        var r = CustomFieldInheritance.Resolve([g], new Dictionary<Guid, CustomFieldOverrideSpec> { [G1] = new(false, null, null, null, false) }, []).Single();
+        Assert.False(r.Spec.ShowAsTag);
+        Assert.Equal(CustomFieldState.Modified, r.State);
+        Assert.True(CustomFieldInheritance.IsNoOp(g.Spec, new(false, null, null, null, true)));
+    }
+}
+
+public class FieldTagTests
+{
+    [Fact]
+    public void Values_of_tag_fields_become_chips_in_field_order()
+    {
+        CustomFieldSpec[] specs =
+        [
+            new("herkunft", "Herkunft", CustomFieldType.Select, true, ["LOG-IN"]),
+            new("inventar", "Inventarnummer", CustomFieldType.Text, false, [], ShowAsTag: false),
+            new("ersatz", "Ersatz", CustomFieldType.Boolean, false, []),
+            new("frei", "Frei", CustomFieldType.Boolean, false, []),
+            new("leer", "Leer", CustomFieldType.Text, false, []),
+        ];
+        var values = new Dictionary<string, string?> { ["Herkunft"] = "LOG-IN", ["inventar"] = "4711", ["ersatz"] = "true", ["frei"] = "false", ["leer"] = " " };
+        var tags = FieldTags.For(specs, values);
+        Assert.Equal([("herkunft", "LOG-IN"), ("ersatz", "true")], tags.Select(t => (t.Key, t.Value)));
+        Assert.Equal("Herkunft", tags[0].Label);
+    }
+
+    [Theory]
+    [InlineData("herkunft=LOG-IN", "herkunft", "LOG-IN")]
+    [InlineData("notiz=a=b", "notiz", "a=b")]
+    [InlineData("=x", null, null)]
+    [InlineData("herkunft=", null, null)]
+    [InlineData("bad key=x", null, null)]
+    public void Filter_is_parsed(string filter, string? key, string? value)
+    {
+        var parsed = FieldTags.ParseFilter(filter);
+        Assert.Equal(key, parsed?.Key);
+        Assert.Equal(value, parsed?.Value);
+    }
 }
 
 public sealed class AuthMethodCatalogTests

@@ -307,6 +307,7 @@
  "Für das Partnerlager fehlt das Recht „Partnerlager verwalten“.": "Partner stock requires the permission “Manage partner stock”.",
  "Sie sind für diesen Tenant nicht zuständig.": "You are not responsible for this tenant.",
  "Unbekannter Sicherheitshinweis.": "Unknown security advisory.",
+ "Ungültiger Zusatzfeld-Filter.": "Invalid custom field filter.",
  "Bei geteilten Keys ist der Verwahrer Pflicht.": "A custodian is required for shared keys.",
  "Der Key liegt bereits im Partnerlager.": "The key is already in partner stock.",
  "Am Agent ist kein YubiKey eingesteckt.": "No YubiKey is inserted at the agent.",

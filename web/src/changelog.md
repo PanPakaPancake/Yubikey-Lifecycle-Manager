@@ -9,6 +9,8 @@ Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:
 
 ## 0.14.3 · 2026-12-01
 - Verbessert: Im Kundenmenü stehen „Sicherheitshinweise“ und „Erinnerungen“ jetzt ganz unten, nach dem Audit-Log.
+- Neu: Werte eigener Zusatzfelder erscheinen im Inventar wie Tags, z. B. „Herkunft: LOG-IN“, in „Alle Keys“ und „Nach Person“. Im Tag-Auswahlfeld lässt sich nach ihnen filtern, ein Klick auf einen Tag oder Feldwert in der Liste filtert ebenfalls. In der Suche von „Nach Person“ zählen Tags und Feldwerte mit.
+- Neu: Bei jedem Zusatzfeld gibt es den Schalter „Als Tag zeigen“ (global und pro Tenant überschreibbar), vorhandene Felder sind eingeschaltet. Ja/Nein-Felder erscheinen nur bei „Ja“, mit der Bezeichnung als Tag.
 
 ## 0.14.2 · 2026-12-01
 - Behoben: Bei Zusatzfeldern vom Typ „Auswahl“ ließ sich im Feld „Optionen“ kein Komma tippen, sodass sich mehrere Optionen nicht eintragen ließen. Das gilt für globale Zusatzfelder ebenso wie für eigene und geerbte Zusatzfelder eines Tenants.

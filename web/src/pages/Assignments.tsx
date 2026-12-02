@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { fmtDate, usageLabels, type KeyUsage } from '../api';
+import { fmtDate, usageLabels, type FieldTag, type KeyUsage } from '../api';
+import { TagChips } from './Keys';
 import { useCan } from '../auth';
 import { Badge, CountUp, download, Empty, formatSort, LiveSearchInput, parseSort, SortTh, type MenuItem, type SortState } from '../ui';
 import { Icon, type IconName } from '../icons';
@@ -11,6 +12,7 @@ export interface AssignmentKey {
   keyId: string; tenantId: string; tenantName: string; serialNumber?: number | null; model?: string | null; firmwareVersion?: string | null;
   status: string; usage: KeyUsage; holder?: string | null; holderUpn?: string | null; custodian?: string | null;
   accounts: AssignmentAccount[]; since?: string | null; pinChangeForced?: boolean | null; advisories: string[]; fidoAdvisory: boolean; issues: string[];
+  tags?: string[]; fieldTags?: FieldTag[];
 }
 export interface Summary { keys: number; people: number; personal: number; shared: number; breakglass: number; peopleWithSeveralKeys: number; withoutSerial: number; withAdvisory: number; withIssues: number }
 export interface Overview { generatedAt: string; summary: Summary; keys: AssignmentKey[] }
@@ -25,7 +27,8 @@ function matches(k: AssignmentKey, terms: string[]) {
   return terms.every((term) => {
     const has = (v?: string | number | null) => v != null && String(v).toLocaleLowerCase('de').includes(term);
     return has(k.serialNumber) || has(k.holder) || has(k.custodian) || has(k.model) || has(k.tenantName)
-      || k.accounts.some((a) => has(a.userPrincipalName) || has(a.userDisplayName));
+      || k.accounts.some((a) => has(a.userPrincipalName) || has(a.userDisplayName))
+      || (k.tags ?? []).some((t) => has(t)) || (k.fieldTags ?? []).some((f) => has(f.value));
   });
 }
 
@@ -209,6 +212,7 @@ function KeyCell({ k }: { k: AssignmentKey }) {
     <div>
       <Link to={'/keys/' + k.keyId} className={k.serialNumber != null ? 'mono' : undefined}>{k.serialNumber ?? tr("ohne Seriennummer")}</Link>
       <div className="small muted">{[k.model, k.firmwareVersion].filter(Boolean).join(' · ') || '–'}</div>
+      {((k.tags?.length ?? 0) > 0 || (k.fieldTags?.length ?? 0) > 0) && <div style={{ marginTop: 4 }}><TagChips tags={k.tags ?? []} fieldTags={k.fieldTags} /></div>}
     </div>
   );
 }

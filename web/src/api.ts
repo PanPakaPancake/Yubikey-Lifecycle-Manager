@@ -112,6 +112,8 @@ export interface YubiKey {
   id: string; tenantId?: string | null; tenantName?: string | null; inPartnerStock: boolean; serialNumber?: number; firmwareVersion?: string; model?: string; formFactor?: string;
   aaGuid?: string; isFips: boolean; status: KeyStatus; statusLabel: string; lockReason?: string; statusNote?: string; source: string;
   needsDetails: boolean; tags: string[]; customFields: Record<string, string | null>; notes?: string; profileId?: string;
+  /** Werte der Zusatzfelder mit „Als Tag zeigen“; nur in der Inventarliste gefüllt. */
+  fieldTags?: FieldTag[];
   pinChangeForced?: boolean; createdAt: string; updatedAt: string; statusChangedAt: string; advisories: Advisory[];
   usage: KeyUsage; custodian?: string | null; identifiedAt?: string | null;
   nextStates: KeyStatus[]; registrations: Registration[];
@@ -148,12 +150,18 @@ export interface AuditEntry {
 
 export type CustomFieldType = 'Text' | 'Number' | 'Date' | 'Select' | 'Boolean';
 
-export interface CustomField { id?: string; key: string; label: string; type: CustomFieldType; required: boolean; options: string[] }
+export interface CustomField { id?: string; key: string; label: string; type: CustomFieldType; required: boolean; options: string[]; showAsTag?: boolean }
+
+/** Wert eines Zusatzfelds, der im Inventar wie ein Tag erscheint (z. B. „Herkunft: LOG-IN“). */
+export interface FieldTag { key: string; label: string; type: CustomFieldType; value: string }
+
+/** Filterangebot: Zusatzfeld mit „Als Tag zeigen“ und den vorkommenden Werten. */
+export interface FieldTagOption { key: string; label: string; type: CustomFieldType; values: string[] }
 
 /** A field as seen in one tenant after inheritance from the platform level. */
 export interface ResolvedField extends CustomField {
   id: string; origin: 'Global' | 'Tenant'; state: 'Inherited' | 'Modified' | 'Disabled' | 'Local'; isActive: boolean;
-  inherited?: { label: string; required: boolean; options: string[] } | null;
+  inherited?: { label: string; required: boolean; options: string[]; showAsTag: boolean } | null;
 }
 
 export interface GlobalField extends CustomField { id: string; tenantsModified: number; tenantsDisabled: number }

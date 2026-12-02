@@ -24,7 +24,8 @@ public static class KeyEndpoints
     public sealed record AssignRequest(Guid TenantId);
     public sealed record IntakeRequest(Guid AgentId, List<string>? Tags, Dictionary<string, string?>? CustomFields, string? Notes);
 
-    public static object ToDto(YubiKey k, bool includeAll = false) => new
+    /// <param name="fieldSpecs">Active custom fields of the key's tenant; when given, values of fields marked „show as tag“ are returned as fieldTags.</param>
+    public static object ToDto(YubiKey k, bool includeAll = false, IReadOnlyList<CustomFieldSpec>? fieldSpecs = null) => new
     {
         k.Id,
         k.TenantId,
@@ -47,6 +48,7 @@ public static class KeyEndpoints
         k.IdentifiedAt,
         k.Tags,
         k.CustomFields,
+        FieldTags = fieldSpecs is null ? [] : Ylm.Core.FieldTags.For(fieldSpecs, k.CustomFields),
         k.Notes,
         k.ProfileId,
         k.PinChangeForced,
@@ -67,7 +69,7 @@ public static class KeyEndpoints
         var g = app.MapGroup("/api").RequireAuthorization();
 
         // partner=true: nur das Partnerlager; ohne tenantId: alle zuständigen Tenants plus Partnerlager (mit Recht „Partnerlager verwalten“).
-        g.MapGet("/keys", async (Guid? tenantId, bool? partner, string? status, string? q, string? tag, string? source, bool? needsDetails, string? advisory, string? sort, int? page, int? pageSize, CurrentUser cu, YlmDbContext db) =>
+        g.MapGet("/keys", async (Guid? tenantId, bool? partner, string? status, string? q, string? tag, string? field, string? source, bool? needsDetails, string? advisory, string? sort, int? page, int? pageSize, CurrentUser cu, YlmDbContext db) =>
         {
             var me = await cu.RequireAsync(Permission.ReadInventory);
             var ids = await cu.AccessibleTenantIdsAsync();
@@ -88,6 +90,13 @@ public static class KeyEndpoints
             if (Enum.TryParse<KeyStatus>(status, true, out var st)) query = query.Where(k => k.Status == st);
             if (Enum.TryParse<KeySource>(source, true, out var src)) query = query.Where(k => k.Source == src);
             if (!string.IsNullOrWhiteSpace(tag)) query = query.Where(k => k.Tags.Contains(tag));
+            // field=<Schlüssel>=<Wert>: Zusatzfeld als Tag filtern (z. B. herkunft=LOG-IN), Groß-/Kleinschreibung egal.
+            if (!string.IsNullOrWhiteSpace(field))
+            {
+                var (fieldKey, fieldValue) = FieldTags.ParseFilter(field) ?? throw ApiException.BadRequest("invalid_field_filter", L.T("Ungültiger Zusatzfeld-Filter."));
+                var matching = db.Database.SqlQuery<Guid>($"SELECT \"Id\" AS \"Value\" FROM keys WHERE lower(\"CustomFields\" ->> {fieldKey}) = lower({fieldValue})");
+                query = query.Where(k => matching.Contains(k.Id));
+            }
             if (needsDetails == true) query = query.Where(k => k.SerialNumber == null && k.Status != KeyStatus.Retired);
             if (!string.IsNullOrWhiteSpace(q))
             {
@@ -127,7 +136,8 @@ public static class KeyEndpoints
                 _ => query.OrderByDescending(k => k.UpdatedAt),
             };
             var items = await ordered.ThenBy(k => k.Id).Skip((p - 1) * size).Take(size).ToListAsync();
-            return Results.Ok(new { total, page = p, pageSize = size, items = items.Select(k => ToDto(k)) });
+            var specs = await KeyService.FieldSpecsForAsync(db, items.Select(k => k.TenantId));
+            return Results.Ok(new { total, page = p, pageSize = size, items = items.Select(k => ToDto(k, fieldSpecs: specs[k.TenantId ?? Guid.Empty])) });
         });
 
         g.MapGet("/keys/{id:guid}", async (Guid id, CurrentUser cu, YlmDbContext db) =>
@@ -284,6 +294,32 @@ public static class KeyEndpoints
             if (tenantId is { } t) ids = ids.Where(x => x == t).ToList();
             var tags = await db.Keys.Where(k => k.TenantId != null && ids.Contains(k.TenantId.Value)).SelectMany(k => k.Tags).Distinct().OrderBy(t => t).ToListAsync();
             return Results.Ok(tags);
+        });
+
+        // Zusatzfelder, die als Tag erscheinen, mit den vorkommenden Werten: für den Tag-Filter im Inventar.
+        // Bei „alle Tenants“ werden gleiche Schlüssel zusammengefasst (Bezeichnung des ersten Tenants).
+        g.MapGet("/field-tags", async (Guid? tenantId, bool? partner, CurrentUser cu, YlmDbContext db) =>
+        {
+            var me = await cu.RequireAsync(Permission.ReadInventory);
+            var ids = (await cu.AccessibleTenantIdsAsync()).Select(x => (Guid?)x).ToList();
+            if (partner == true) ids = CurrentUser.Has(me, Permission.ManagePartnerStock) ? [null] : [];
+            else if (tenantId is { } t) ids = ids.Where(x => x == t).ToList();
+            if (ids.Count == 0) return Results.Ok(Array.Empty<object>());
+            var real = ids.Where(i => i is not null).Select(i => i!.Value).ToList();
+            var withPartner = ids.Contains(null);
+            var rows = await db.Keys.AsNoTracking().Where(k => (k.TenantId != null && real.Contains(k.TenantId.Value)) || (withPartner && k.TenantId == null))
+                .Select(k => new { k.TenantId, k.CustomFields }).ToListAsync();
+            var specs = await KeyService.FieldSpecsForAsync(db, ids);
+            var order = specs.Values.SelectMany(s => s.Where(x => x.ShowAsTag)).Select(s => s.Key.ToLowerInvariant()).Distinct().ToList();
+            var result = rows.SelectMany(r => FieldTags.For(specs[r.TenantId ?? Guid.Empty], r.CustomFields))
+                .GroupBy(f => f.Key, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(g => order.IndexOf(g.Key.ToLowerInvariant()))
+                .Select(g => new
+                {
+                    g.First().Key, g.First().Label, g.First().Type,
+                    Values = g.Select(f => f.Value).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList(),
+                });
+            return Results.Ok(result);
         });
     }
     /// <summary>Wareneingang per Einstecken in ein Tenant-Lager oder (tenantId null) ins Partnerlager.</summary>
