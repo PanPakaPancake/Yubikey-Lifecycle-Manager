@@ -136,10 +136,10 @@ function Shell({ me, can, logout }: { me: Me; can: (p: string) => boolean | unde
           {item('/keys', 'key', tr("Inventar"))}
           {can('RegisterKeys') && <NavLink to="/register" className={() => (isRegisterPath(location.pathname) ? 'active' : '')}><Icon name="keyPlus" /><span className="nav-label">{tr("Registrieren")}</span></NavLink>}
           {fourEyes && item('/approvals', 'shield', tr("Freigaben"))}
+          {reminders && item('/erinnerungen', 'bell', tr("Erinnerungen"))}
           {tenant && item('/tenant', 'building', tr("Tenant-Einstellungen"))}
           {item('/sicherheitshinweise', 'shield', tr("Sicherheitshinweise"))}
           {can('ReadAudit') && item('/audit', 'scroll', tr("Audit-Log"))}
-          {reminders && item('/erinnerungen', 'bell', tr("Erinnerungen"))}
           </div>
 
           <div className="nav-group nav-group-partner" tabIndex={-1}>
