@@ -73,7 +73,13 @@ export default function KeyDetailPage() {
       {key.needsDetails && key.status !== 'Retired' && (
         <Info>
           {tr("Dieser Key wurde vom Nutzer selbst registriert. Seriennummer und Firmware fehlen, weil Entra sie nicht kennt.")}
-          {can('ManageInventory') && key.tenantId && <> <Link className="btn small" to={`/keys/identify?keyId=${key.id}`}>{tr("Jetzt nacherfassen")}</Link></>}
+          {can('ManageInventory') && key.tenantId && <> <Link className="btn small" to={`/keys/identify?keyId=${key.id}`}>{tr("Jetzt nacherfassen")}</Link> <Link className="btn small" to={`/keys/identify?keyId=${key.id}&mode=manual`}>{tr("Manuell eintragen")}</Link></>}
+        </Info>
+      )}
+      {key.identifiedManually && key.status !== 'Retired' && (
+        <Info>
+          {tr("Seriennummer, Firmware und Modell wurden von Hand eingetragen und sind nicht vom Key bestätigt. Sicherheitshinweise beruhen auf der eingetragenen Firmware.")}
+          {can('ManageInventory') && key.tenantId && <> <Link className="btn small" to={`/keys/identify?keyId=${key.id}`}>{tr("Per Agent bestätigen")}</Link></>}
         </Info>
       )}
       {key.advisories.length > 0 && (
@@ -106,13 +112,13 @@ export default function KeyDetailPage() {
               <tr><th>{tr("Status")}</th><td><StatusBadge status={key.status} /> {key.lockReason && <Badge>{lockReasons[key.lockReason] ?? key.lockReason}</Badge>} <span className="small muted">{tr("seit {statusChangedAt}", { statusChangedAt: fmtDate(key.statusChangedAt) })}</span>{key.statusNote && <div className="small">{key.statusNote}</div>}</td></tr>
               <tr><th>{tr("Seriennummer")}</th><td className="mono">{key.serialNumber ?? '–'}</td></tr>
               <tr><th>{tr("Modell")}</th><td>{key.model ?? '–'} {key.isFips && <Badge tone="info">{tr("FIPS")}</Badge>}</td></tr>
-              <tr><th>{tr("Firmware")}</th><td className="mono">{key.firmwareVersion ?? '–'}</td></tr>
+              <tr><th>{tr("Firmware")}</th><td><span className="mono">{key.firmwareVersion ?? '–'}</span> {key.identifiedManually && <Badge tone="warn">{tr("manuell erfasst")}</Badge>}</td></tr>
               <tr><th>{tr("AAGUID")}</th><td className="mono small">{key.aaGuid ?? '–'}</td></tr>
               <tr><th>{tr("Nutzung")}</th><td>{usageLabels[key.usage] ?? key.usage}{key.usage !== 'Personal' && <div className="small">{tr("Verwahrer:")} <strong>{key.custodian ?? '–'}</strong></div>}
                 {usageChange?.approvals.map((a) => <div key={a.id} className="small muted">{tr("Antrag auf „{usage}“: {status}, beantragt von {requestedByName}", { usage: usageLabels[a.usage], status: approvalLabels[a.status], requestedByName: a.requestedByName })}</div>)}</td></tr>
               <tr><th>{tr("PIN-Wechsel erzwungen")}</th><td>{key.pinChangeForced == null ? '–' : key.pinChangeForced ? tr("Ja") : tr("Nein")}</td></tr>
               <tr><th>{tr("Herkunft")}</th><td>{sourceLabels[key.source] ?? key.source}</td></tr>
-              <tr><th>{tr("Erfasst")}</th><td>{fmtDate(key.createdAt)}{key.identifiedAt && <div className="small muted">{tr("nacherfasst {identifiedAt}", { identifiedAt: fmtDate(key.identifiedAt) })}</div>}</td></tr>
+              <tr><th>{tr("Erfasst")}</th><td>{fmtDate(key.createdAt)}{key.identifiedAt && <div className="small muted">{key.identifiedManually ? tr("manuell nacherfasst {identifiedAt}", { identifiedAt: fmtDate(key.identifiedAt) }) : tr("nacherfasst {identifiedAt}", { identifiedAt: fmtDate(key.identifiedAt) })}</div>}</td></tr>
             </tbody>
           </table>
         </Card>

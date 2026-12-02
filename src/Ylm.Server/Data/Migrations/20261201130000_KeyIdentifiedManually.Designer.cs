@@ -13,8 +13,8 @@ using Ylm.Server.Data;
 namespace Ylm.Server.Data.Migrations
 {
     [DbContext(typeof(YlmDbContext))]
-    [Migration("20261201130000_TodosToBatches")]
-    partial class TodosToBatches
+    [Migration("20261201130000_KeyIdentifiedManually")]
+    partial class KeyIdentifiedManually
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -742,9 +742,6 @@ namespace Ylm.Server.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("ApiKeyId")
-                        .HasColumnType("uuid");
-
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -760,17 +757,8 @@ namespace Ylm.Server.Data.Migrations
                     b.Property<Guid>("DefaultProfileId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateOnly?>("DueDate")
-                        .HasColumnType("date");
-
-                    b.Property<bool>("IsRequest")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Note")
                         .HasColumnType("text");
 
                     b.Property<string>("Source")
@@ -781,12 +769,6 @@ namespace Ylm.Server.Data.Migrations
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
-
-                    b.Property<string>("TicketId")
-                        .HasColumnType("text");
-
-                    b.Property<string>("TicketUrl")
-                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -928,13 +910,85 @@ namespace Ylm.Server.Data.Migrations
                     b.ToTable("registration_profiles", (string)null);
                 });
 
-            modelBuilder.Entity("Ylm.Server.Data.ReminderState", b =>
+            modelBuilder.Entity("Ylm.Server.Data.RegistrationTodo", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("BatchId")
+                    b.Property<Guid?>("ApiKeyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CancelReason")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CompletedByName")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("EntraUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("KeyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TicketId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TicketUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserDisplayName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserPrincipalName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "EntraUserId");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("registration_todos", (string)null);
+                });
+
+            modelBuilder.Entity("Ylm.Server.Data.ReminderState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("DismissNote")
@@ -958,6 +1012,9 @@ namespace Ylm.Server.Data.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TodoId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
@@ -1356,6 +1413,9 @@ namespace Ylm.Server.Data.Migrations
                     b.Property<DateTimeOffset?>("IdentifiedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IdentifiedManually")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsFips")
                         .HasColumnType("boolean");
 
@@ -1555,6 +1615,15 @@ namespace Ylm.Server.Data.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("Ylm.Server.Data.RegistrationTodo", b =>
+                {
+                    b.HasOne("Ylm.Server.Data.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Ylm.Server.Data.ReminderState", b =>

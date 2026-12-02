@@ -16,6 +16,8 @@ public static class KeyEndpoints
     /// <param name="Custodian">Nur nötig, wenn der Key dadurch zum geteilten Key wird.</param>
     /// <param name="IgnoreModelMismatch">Bestätigt: der eingesteckte Key ist trotz anderem Modell der richtige.</param>
     public sealed record IdentifyRequest(Guid AgentId, string? Custodian, bool IgnoreModelMismatch = false);
+    /// <summary>Manuelles Nacherfassen ohne Agent: Angaben vom Aufdruck, aus Yubico Authenticator o. Ä.</summary>
+    public sealed record ManualIdentifyRequest(int SerialNumber, string? FirmwareVersion, string? Model, string? Custodian);
     /// <param name="ApprovalId">Vier-Augen-Freigabe, nötig bei aktiven Breakglass-Keys.</param>
     public sealed record LockRequest(LockReason Reason, string? Note, Guid? ApprovalId = null);
     /// <param name="ToPartnerStock">true: Key vom Tenant trennen und ins Partnerlager legen; false: bleibt im Tenant.</param>
@@ -45,6 +47,7 @@ public static class KeyEndpoints
         Usage = k.Usage.ToString(),
         k.Custodian,
         k.IdentifiedAt,
+        k.IdentifiedManually,
         k.Tags,
         k.CustomFields,
         k.Notes,
@@ -233,6 +236,16 @@ public static class KeyEndpoints
             var agent = agents.Require(body.AgentId, user.Id);
             var info = await agents.ReadKeyAsync(agent) ?? throw ApiException.Conflict("no_key", L.T("Am Agent ist kein YubiKey eingesteckt."));
             var result = await keys.IdentifyAsync(key, info, body.Custodian, body.IgnoreModelMismatch, AuditService.User(user), agent.MachineName);
+            var fresh = await db.Keys.AsNoTracking().Include(k => k.Tenant).Include(k => k.Registrations).FirstAsync(k => k.Id == result.Id);
+            return Results.Ok(new { key = ToDto(fresh), merged = result.Id != id });
+        });
+
+        // Manuelles Nacherfassen: Seriennummer, Firmware und Modell von Hand, ohne Agent (Firmware gilt dann als unbestätigt).
+        g.MapPost("/keys/{id:guid}/identify-manual", async (Guid id, ManualIdentifyRequest body, CurrentUser cu, YlmDbContext db, KeyService keys) =>
+        {
+            var key = await db.Keys.Include(k => k.Registrations).FirstOrDefaultAsync(k => k.Id == id) ?? throw ApiException.NotFound(L.T("Key"));
+            var user = await cu.RequireKeyAccessAsync(key.TenantId, Permission.ManageInventory);
+            var result = await keys.IdentifyManuallyAsync(key, body.SerialNumber, body.FirmwareVersion, body.Model, body.Custodian, AuditService.User(user));
             var fresh = await db.Keys.AsNoTracking().Include(k => k.Tenant).Include(k => k.Registrations).FirstAsync(k => k.Id == result.Id);
             return Results.Ok(new { key = ToDto(fresh), merged = result.Id != id });
         });

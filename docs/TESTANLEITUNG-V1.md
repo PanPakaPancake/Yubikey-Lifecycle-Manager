@@ -512,6 +512,19 @@ Vorbereitung: eine Testperson registriert selbst einen YubiKey unter `https://my
 - Passt das Modell nicht zu dem, was Entra meldet: Warnung mit **Trotzdem zuordnen**.
 - Lag derselbe Key schon im Lager (Wareneingang), werden beide Einträge zusammengeführt; Tags und Zusatzfelder bleiben erhalten.
 
+**Manuell, ohne Agent:**
+
+1. Zweiten selbst registrierten Key wählen → **Manuell eintragen** → Seriennummer und Firmware aus Yubico Authenticator (oder `ykman info`) eintragen, Modell prüfen → **Manuell nacherfassen**.
+2. Ungültige Eingaben ausprobieren, z. B. Firmware `5,7` oder eine Seriennummer mit 9 Stellen.
+3. Danach in der Key-Ansicht **Per Agent bestätigen** und den Key einstecken.
+
+**Erwartet:**
+
+- Ungültige Eingaben werden mit einer verständlichen Meldung abgelehnt.
+- Der Key erscheint im Inventar mit dem Hinweis **manuell** an der Firmware, die Key-Ansicht zeigt **manuell erfasst**; Sicherheitshinweise richten sich nach der eingetragenen Firmware.
+- Im Audit-Log steht `key.identified` mit `manual: true`.
+- Beim Bestätigen per Agent: eine andere Seriennummer wird abgelehnt, die richtige ersetzt Firmware und Modell durch die ausgelesenen Werte, der Hinweis **manuell** verschwindet.
+
 ### 5.15 Stapel aus dem Ticketsystem (ab 0.14.3, ersetzt die ToDo-Liste)
 
 1. Unter **Globale Einstellungen** einen API-Schlüssel mit der Vorlage **Lesen + Stapel anlegen** anlegen, dann:

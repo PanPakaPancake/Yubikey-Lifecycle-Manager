@@ -236,6 +236,7 @@ public sealed class RegistrationService(
             inv.FormFactor = key.FormFactor;
             inv.AaGuid = cred.AaGuid ?? key.AaGuid;
             inv.IsFips = key.IsFips;
+            inv.IdentifiedManually = false;
             inv.ProfileId = profile.Id;
             inv.PinChangeForced = forced;
             inv.Usage = KeyUsage.Personal;

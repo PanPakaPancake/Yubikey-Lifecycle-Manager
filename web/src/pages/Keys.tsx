@@ -156,12 +156,12 @@ export default function KeysPage({ partner }: { partner?: boolean }) {
                     <td><Link to={'/keys/' + k.id} className="mono">{k.serialNumber ?? tr("— nicht erfasst —")}</Link>
                       {/* Nacherfassen nur dort, wo es gebraucht wird: selbst registrierter Key ohne Seriennummer und Firmware. */}
                       {k.serialNumber == null && canIntake && !partner && k.status !== 'Retired' && (
-                        <Link className="btn small identify-link" to={`/keys/identify?keyId=${k.id}`} title={tr("Vom Nutzer selbst registriert, Seriennummer und Firmware fehlen. Key einstecken und nacherfassen.")}>
+                        <Link className="btn small identify-link" to={`/keys/identify?keyId=${k.id}`} title={tr("Vom Nutzer selbst registriert, Seriennummer und Firmware fehlen. Key einstecken oder Angaben von Hand eintragen.")}>
                           <Icon name="scan" size={13} />{tr("Nacherfassen")}
                         </Link>
                       )}</td>
                     <td>{k.model ?? '–'}</td>
-                    <td className="mono">{k.firmwareVersion ?? '–'} {k.advisories.some((a) => a.affectsFido) && <Link to={'/sicherheitshinweise#' + k.advisories.find((a) => a.affectsFido)!.id} title={k.advisories.map((a) => a.id + ': ' + a.title).join('\n')}><Badge tone="warn">{tr("Hinweis")}</Badge></Link>}</td>
+                    <td className="mono">{k.firmwareVersion ?? '–'} {k.identifiedManually && <span title={tr("Von Hand eingetragen, nicht vom Key bestätigt.")}><Badge>{tr("manuell")}</Badge></span>} {k.advisories.some((a) => a.affectsFido) && <Link to={'/sicherheitshinweise#' + k.advisories.find((a) => a.affectsFido)!.id} title={k.advisories.map((a) => a.id + ': ' + a.title).join('\n')}><Badge tone="warn">{tr("Hinweis")}</Badge></Link>}</td>
                     <td><StatusBadge status={k.status} /></td>
                     <td>{k.usage !== 'Personal' && <div><Badge tone={k.usage === 'Breakglass' ? 'error' : 'info'}>{usageLabels[k.usage]}</Badge> <span className="small muted">{k.custodian ? tr("bei {custodian}", { custodian: k.custodian }) : tr("Verwahrer fehlt")}</span></div>}
                       {reg.length === 0 ? (k.usage === 'Personal' ? '–' : null) : reg.map((r) => <div key={r.id}>{r.userDisplayName ?? r.userPrincipalName}<div className="small muted">{r.userPrincipalName}</div></div>)}</td>

@@ -1353,6 +1353,9 @@ namespace Ylm.Server.Data.Migrations
                     b.Property<DateTimeOffset?>("IdentifiedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IdentifiedManually")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsFips")
                         .HasColumnType("boolean");
 
