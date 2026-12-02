@@ -7,6 +7,9 @@ Version als Beschreibung des GitHub-Releases (und damit als "Was ist neu" beim U
 Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:".
 -->
 
+## 0.14.4 · 2026-12-02
+- Verbessert: Neue Reihenfolge im Kundenmenü: Übersicht, Rollout Übersicht, Inventar, Registrieren, Tenant-Einstellungen, Sicherheitshinweise, Audit-Log. „Freigaben“ (nur mit Vier-Augen-Freigabe) steht hinter „Registrieren“, „Erinnerungen“ (nur wenn ein Tenant sie nutzt) ganz unten.
+
 ## 0.14.3 · 2026-12-01
 - Neu: Nacherfassen geht jetzt auch von Hand, ohne Agent und ohne den Key am PC (Nacherfassen → „Manuell eintragen“). Seriennummer und Firmware kommen z. B. aus Yubico Authenticator beim Nutzer, das Modell ist mit dem Wert aus Entra vorbelegt. Der Weg per Agent bleibt der empfohlene.
 - Neu: Von Hand nacherfasste Keys tragen im Inventar und in der Key-Ansicht den Hinweis „manuell erfasst“, weil die Angaben nicht vom Key bestätigt sind. Sicherheitshinweise richten sich nach der eingetragenen Firmware. Über „Per Agent bestätigen“ lässt sich der Key später einstecken; die ausgelesenen Werte ersetzen dann die Handeingabe.
