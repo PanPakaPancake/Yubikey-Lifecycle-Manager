@@ -393,19 +393,30 @@ API-Schlüssel legen Owner unter „Globale Einstellungen → API-Schlüssel“ 
 | `inventory.read` | lesen | `GET /tenants`, `/keys`, `/keys/{id}`, `/users/{upn}/keys` |
 | `assignments.read` | lesen | `GET /assignments` (wer hat welchen Key) |
 | `reports.read` | lesen | `GET /summary` |
-| `todos.read` | lesen | `GET /todos`, `/todos/{id}` |
+| `batches.read` | lesen | `GET /batches`, `/batches/{id}` (Stapel mit Personen und Stand) |
 | `audit.read` | lesen | `GET /audit` (fortlaufend mit `after=<sequence>`; Einträge ohne Tenant nur bei Schlüsseln für alle Tenants) |
 | `inventory.write` | schreiben | `PATCH /keys/{id}`: Tags, Zusatzfelder, Notiz |
-| `todos.write` | schreiben | `POST /todos`, `DELETE /todos/{id}` |
+| `batches.write` | schreiben | `POST /batches`, `DELETE /batches/{id}`, `DELETE /batches/{id}/people/{personId}` |
 | `keys.lock` | schreiben | `POST /keys/{id}/lock`: sperren, entfernt die Passkeys in Entra |
 
-`GET /api/v1/me` braucht kein Recht und zeigt Name, Tenants und Rechte des Schlüssels. Fehlt ein Recht, antwortet die API mit `403` und nennt es. Vorlagen in der Oberfläche: „Nur lesen“, „Lesen + ToDo“, „Lesen + Schreiben“; jedes Recht lässt sich einzeln an- und abwählen. „Keys sperren“ gehört zu keiner Vorlage und wird immer einzeln gesetzt. Wer z. B. für alle Tenants lesen, aber nur in einem schreiben will, legt zwei Schlüssel an.
+`GET /api/v1/me` braucht kein Recht und zeigt Name, Tenants und Rechte des Schlüssels. Fehlt ein Recht, antwortet die API mit `403` und nennt es. Vorlagen in der Oberfläche: „Nur lesen“, „Lesen + Stapel anlegen“, „Lesen + Schreiben“; jedes Recht lässt sich einzeln an- und abwählen. „Keys sperren“ gehört zu keiner Vorlage und wird immer einzeln gesetzt. Wer z. B. für alle Tenants lesen, aber nur in einem schreiben will, legt zwei Schlüssel an.
 
 Bewusst nicht über die API: Keys zurücksetzen, ausmustern oder löschen, Anmeldemethoden entfernen, TAP erzeugen. Alle Änderungen über die API stehen im Audit-Log mit dem Schlüssel als Akteur (`api:<Name>`).
 
-ToDo anlegen: `POST /api/v1/todos` mit `tenant`, `userPrincipalName`, optional `ticketId`, `ticketUrl`, `note`, `profile`, `dueDate`; gibt es schon ein offenes ToDo für die Person, kommt es mit `200` zurück statt `201`.
+**Stapel aus dem Ticketsystem anlegen** (z. B. neue Mitarbeitende, die einen Key bekommen sollen):
 
-Schlüssel aus Versionen vor 0.9.2 behalten beim Update genau ihre bisherigen Rechte: alles Lesende außer dem Audit-Log, dazu `todos.write`, wenn „ToDo-Liste schreiben“ angehakt war.
+```bash
+curl -X POST https://<plattform>/api/v1/batches -H "X-Api-Key: ylm_…" -H "Content-Type: application/json" -d '{
+  "tenant": "contoso.com", "ticketId": "INC-4711", "ticketUrl": "https://tickets.example/INC-4711",
+  "note": "Neue Mitarbeitende", "dueDate": "2027-01-04", "profile": "Standard",
+  "people": [ { "userPrincipalName": "anna@contoso.com" }, { "userPrincipalName": "ben@contoso.com", "serialNumber": 31234567 } ] }'
+```
+
+Ergebnis ist ein Stapel unter **Registrieren → Stapel** (Reiter „Anfragen“), den ein Admin am Agent Key für Key abarbeitet. `profile` ist das Standardprofil des Stapels (ohne Angabe das Standardprofil des Tenants); je Person gehen `profile` und `serialNumber` (fester Key). Gibt es zur selben `ticketId` schon einen offenen Stapel, kommen neue Personen dort dazu (`200` statt `201`), Personen, die schon drinstehen, werden nicht doppelt eingetragen. Unbekannte Personen: `422` mit `details.missing`. Bekommt eine Person ihren Key auf anderem Weg (Einzel-Wizard, geteilter Key), ist sie im Stapel automatisch erledigt. Den Stand liest das Ticketsystem mit `GET /api/v1/batches/{id}` oder `GET /api/v1/batches?ticketId=INC-4711`; Status je Person: `Pending`, `Running`, `Done` (mit `keySerialNumber`), `Failed`, `Skipped`. Zurückziehen: `DELETE /api/v1/batches/{id}/people/{personId}?reason=…` für eine Person, `DELETE /api/v1/batches/{id}?reason=…` für den ganzen Stapel.
+
+**Frühere ToDo-API (bis 0.14.2, veraltet):** `GET/POST /api/v1/todos`, `GET/DELETE /api/v1/todos/{id}` funktionieren weiter, arbeiten aber auf Stapeln: Jedes ToDo ist eine Person in einem Stapel (die ToDo-ID ist die ID der Person, `batchId` der Stapel). Die Antworten tragen den Header `Deprecation: true`, in der OpenAPI-Beschreibung sind die Endpunkte als `deprecated` markiert. Bitte auf `/api/v1/batches` umstellen; die alten Endpunkte entfallen in einer späteren Version. Beim Update auf 0.14.3 wird jedes offene ToDo ein eigener Stapel (gleiche ID), erledigte und zurückgezogene ToDos stehen weiter im Audit-Log. Die Rechte `todos.read`/`todos.write` heißen jetzt `batches.read`/`batches.write` und werden beim Update umgestellt; Skripte, die Schlüssel noch mit den alten Namen anlegen, funktionieren weiter.
+
+Schlüssel aus Versionen vor 0.9.2 behalten beim Update genau ihre bisherigen Rechte: alles Lesende außer dem Audit-Log, dazu `batches.write` (früher `todos.write`), wenn „ToDo-Liste schreiben“ angehakt war.
 
 ## 5a. Benachrichtigungen
 
@@ -415,6 +426,8 @@ Unter „Benachrichtigungen“ (Partnerebene, Recht „API und Integrationen“)
 - **Mail-Alarme**: sofortige Mail an feste Empfänger bei ausgewählten Ereignissen, über den SMTP-Server der Mail-Berichte. Gleiche Warteschlange und Wiederholungen wie bei Webhooks.
 - **Mail-Berichte**: SMTP-Server eintragen (Passwort wird verschlüsselt gespeichert), dann Berichte täglich, wöchentlich oder monatlich mit Dashboard-PDF und optional Keys-CSV.
 - **NinjaRMM**: keine eigene Anbindung; Ereignisse gehen über einen Webhook an NinjaOne bzw. an ein Zwischensystem, das sie dort verarbeitet.
+
+Für Ticketsysteme interessant sind die Ereignisse zu Anfragen (Stapel aus Ticketsystem oder Erinnerung), jeweils mit `ticketId` und `ticketUrl` in `details`: `batch.request_created` (Personen eingetragen), `batch.request_completed` (eine Person hat ihren Key, mit `serialNumber`), `batch.request_cancelled` (Person zurückgezogen oder übersprungen). Bis 0.14.2 hießen sie `todo.created`, `todo.completed` und `todo.cancelled`; bestehende Abos werden beim Update umgestellt.
 
 ## 6. Entwicklung
 

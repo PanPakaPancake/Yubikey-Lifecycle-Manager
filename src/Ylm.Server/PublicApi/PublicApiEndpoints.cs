@@ -202,7 +202,9 @@ public static class PublicApiEndpoints
           .WithDescription("Wie „Sperren“ in der Oberfläche, z. B. wenn ein Ticket einen Verlust meldet: entfernt die Passkeys des Keys in Entra und setzt den Status auf gesperrt. reason: Lost, Defective, Stolen, Other. Lässt sich über die API nicht rückgängig machen. Aktive Breakglass-Keys lehnt die API ab (409 approval_required), sie brauchen die Vier-Augen-Freigabe in der Oberfläche.")
           .RequireScope(ApiScopes.KeysLock);
 
-        app.MapGroup("/api/v1").RequireAuthorization("ApiKey").WithGroupName(GroupName).WithTags("ToDo-Liste").MapTodoApi(ScopeAsync);
+        app.MapGroup("/api/v1").RequireAuthorization("ApiKey").WithGroupName(GroupName).WithTags("Stapel").MapBatchApi(ScopeAsync);
+        // Bis 0.14.2: ToDo-Liste. Bleibt als veraltete Schnittstelle erhalten und arbeitet auf Stapeln.
+        app.MapGroup("/api/v1").RequireAuthorization("ApiKey").WithGroupName(GroupName).WithTags("ToDo-Liste (veraltet)").MapLegacyTodoApi(ScopeAsync);
 
         // ----- HTTPS-Zertifikat der Plattform (eigenes Zertifikat, z. B. aus der Firmen-PKI) -----
         var c = app.MapGroup("/api/v1/certificate").RequireAuthorization("ApiKey").WithGroupName(GroupName).WithTags("Zertifikat");
@@ -236,9 +238,9 @@ public static class PublicApiEndpoints
             throw ApiException.Forbidden(L.T("Das Zertifikat betrifft die ganze Installation: nur Schlüssel mit Zugriff auf alle Tenants."));
     }
 
-    /// <param name="Scopes">Rechte des Schlüssels (siehe GET /api/api-keys/scopes). Ohne Angabe: alles Lesende, mit AllowTodoWrite zusätzlich ToDo schreiben (wie bisher).</param>
+    /// <param name="Scopes">Rechte des Schlüssels (siehe GET /api/api-keys/scopes). Ohne Angabe: alles Lesende, mit AllowTodoWrite zusätzlich Stapel anlegen (früher ToDo schreiben).</param>
     public sealed record CreateApiKeyRequest(string Name, int? ExpiresInDays, bool AllTenants, List<Guid>? TenantIds, bool AllowTodoWrite = false, List<string>? Scopes = null);
-    /// <param name="Scopes">Neue Rechte; ohne Angabe bleiben sie, AllowTodoWrite schaltet dann nur ToDo schreiben um (alte Clients).</param>
+    /// <param name="Scopes">Neue Rechte; ohne Angabe bleiben sie, AllowTodoWrite schaltet dann nur Stapel anlegen (früher ToDo schreiben) um (alte Clients).</param>
     public sealed record UpdateApiKeyRequest(bool AllTenants, List<Guid>? TenantIds, bool? AllowTodoWrite = null, List<string>? Scopes = null);
 
     /// <summary>Management of API keys in the platform area of the web UI (Owner).</summary>
@@ -310,7 +312,7 @@ public static class PublicApiEndpoints
             key.AllTenants = body.AllTenants;
             if (body.Scopes is not null) key.Scopes = ApiScopes.Normalize(body.Scopes);
             else if (body.AllowTodoWrite is { } todo)
-                key.Scopes = ApiScopes.Normalize(todo ? [.. key.Scopes, ApiScopes.TodosWrite] : key.Scopes.Where(s => s != ApiScopes.TodosWrite));
+                key.Scopes = ApiScopes.Normalize(todo ? [.. key.Scopes, ApiScopes.BatchesWrite] : key.Scopes.Where(s => s != ApiScopes.BatchesWrite));
             audit.Add(AuditService.User(user), AuditActions.ApiKeyScopeChanged, null, target: key.Name,
                 details: new { key.Prefix, before, after = new { key.AllTenants, key.TenantIds, key.Scopes } });
             await db.SaveChangesAsync();

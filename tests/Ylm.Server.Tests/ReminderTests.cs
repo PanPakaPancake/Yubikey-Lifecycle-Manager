@@ -179,18 +179,20 @@ public sealed class ReminderTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Missing_spare_key_creates_one_todo_and_registration_closes_it()
+    public async Task Missing_spare_key_creates_one_batch_and_registration_closes_it()
     {
         await EnableAsync(todos: true);
-        List<RegistrationTodo> todos = [];
-        await _app.WithDbAsync(async db => todos = await db.Todos.AsNoTracking().ToListAsync());
-        var todo = Assert.Single(todos);
-        Assert.Equal("anna", todo.EntraUserId);
-        Assert.Equal("Erinnerung: Ersatz-Key", todo.Source);
+        List<RegistrationBatch> batches = [];
+        await _app.WithDbAsync(async db => batches = await db.Batches.Include(b => b.Items).AsNoTracking().ToListAsync());
+        var batch = Assert.Single(batches);
+        Assert.True(batch.IsRequest);
+        Assert.Equal("Erinnerung: Ersatz-Key", batch.Source);
+        Assert.Equal("anna", Assert.Single(batch.Items).EntraUserId);
+        await _app.WithDbAsync(async db => Assert.Equal(batch.Id, (await db.ReminderStates.SingleAsync(s => s.Kind == ReminderKind.NoSpareKey)).BatchId));
 
-        // Zweiter Lauf: kein doppeltes ToDo.
+        // Zweiter Lauf: kein doppelter Eintrag.
         Assert.Equal(HttpStatusCode.OK, (await _owner.PostAsync($"/api/tenants/{_tenantId}/sync", null)).StatusCode);
-        await _app.WithDbAsync(async db => Assert.Equal(1, await db.Todos.CountAsync()));
+        await _app.WithDbAsync(async db => Assert.Equal(1, await db.BatchItems.CountAsync()));
 
         // Anna bekommt einen zweiten Key: Erinnerung erledigt, beim erneuten Auftreten würde sie wieder gemeldet.
         await _app.WithDbAsync(async db =>

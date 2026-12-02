@@ -7,7 +7,7 @@ import { JobProgress } from './KeyDetail';
 import { canStartPreview, PreviewDetails, type Preview } from './Wizard';
 import { BatchProgress, BatchStatusBadge, PersonSearch } from './Batches';
 import { useConfirm } from '../feedback';
-import { tr } from '../i18n';
+import { locale, tr } from '../i18n';
 
 type NextResult =
   | { state: 'ready'; item: BatchItem; profileId: string; preview: Preview; key: KeyInfo }
@@ -176,6 +176,14 @@ export default function BatchRunPage() {
             onClick={() => download(`/api/batches/${id}/pin-letters`)}>{tr("Alle PIN-Briefe ({lettersReady})", { lettersReady })}</button>
         </>}
       />
+      {batch.isRequest && (
+        <Info>
+          <strong>{batch.ticketId ? <>{tr("Anfrage aus Ticket")} {batch.ticketUrl ? <a href={batch.ticketUrl} target="_blank" rel="noreferrer">{batch.ticketId}</a> : batch.ticketId}</> : tr("Anfrage")}</strong>
+          {batch.dueDate && <> · {tr("fällig {n}", { n: new Date(batch.dueDate).toLocaleDateString(locale()) })}</>}
+          {batch.note && <div>{batch.note}</div>}
+          <div className="small muted">{tr("Bekommt eine Person ihren Key auf anderem Weg (z. B. Einzelregistrierung), ist sie hier automatisch erledigt.")}</div>
+        </Info>
+      )}
       <Card>
         <BatchProgress counts={batch.counts} />
         <p className="small muted" style={{ marginBottom: 0 }}>

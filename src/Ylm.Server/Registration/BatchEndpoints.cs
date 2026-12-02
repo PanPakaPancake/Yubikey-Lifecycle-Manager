@@ -22,6 +22,7 @@ public static class BatchEndpoints
             return Results.Ok(batches.Select(b => new
             {
                 b.Id, b.Name, b.Source, Status = b.Status.ToString(), b.CreatedAt, b.CreatedByName, b.CompletedAt, Counts = BatchService.Counts(b.Items),
+                b.IsRequest, b.TicketId, b.TicketUrl, b.Note, b.DueDate,
             }));
         });
 

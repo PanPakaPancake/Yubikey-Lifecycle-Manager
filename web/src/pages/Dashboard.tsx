@@ -17,7 +17,7 @@ interface DashboardData {
   issuedPerMonth: { month: string; count: number }[];
   firmware: { firmware: string; count: number; advisories: string[]; vulnerable: boolean }[];
   vulnerableKeys: number; forcePinChangeUnsupported: number;
-  advisories?: { id: string; title: string; severity: string; affectsFido: boolean; keys: number }[]; openTodos: number; pendingApprovals: number;
+  advisories?: { id: string; title: string; severity: string; affectsFido: boolean; keys: number }[]; openRequests: number; pendingApprovals: number;
   /** Nur wenn ein Tenant Erinnerungen eingeschaltet hat. */
   reminders?: { kind: ReminderKind; count: number }[] | null;
   tenants: { id: string; displayName: string; lastSyncAt?: string; lastSyncSucceeded?: boolean; targetUserCount?: number; active: number; inStock: number; usersWithKey: number; checksFailed: number }[];
@@ -152,7 +152,7 @@ function DashHero({ data, cert, update }: { data: DashboardData; cert?: Certific
   const hello = h < 11 ? tr("Guten Morgen") : h < 18 ? tr("Guten Tag") : tr("Guten Abend");
   const first = me.user?.displayName?.split(/\s+/)[0];
   const todo = data.tenants.reduce((n, t) => n + (t.checksFailed > 0 ? 1 : 0) + (t.lastSyncSucceeded === false ? 1 : 0), 0)
-    + (cert && cert.state !== 'ok' && cert.state !== 'missing' ? 1 : 0) + (data.byStatus.Locked ? 1 : 0) + (data.vulnerableKeys ? 1 : 0) + (data.pendingApprovals ? 1 : 0) + (data.openTodos ? 1 : 0) + (data.needsDetails ? 1 : 0) + (update?.updateAvailable && update.canApply ? 1 : 0)
+    + (cert && cert.state !== 'ok' && cert.state !== 'missing' ? 1 : 0) + (data.byStatus.Locked ? 1 : 0) + (data.vulnerableKeys ? 1 : 0) + (data.pendingApprovals ? 1 : 0) + (data.openRequests ? 1 : 0) + (data.needsDetails ? 1 : 0) + (update?.updateAvailable && update.canApply ? 1 : 0)
     + (data.reminders?.filter((r) => r.count > 0).length ?? 0);
   return (
     <section className="dash-hero">
@@ -223,7 +223,7 @@ function ActionItems({ data, keysLink, cert, update }: { data: DashboardData; ke
     const n = data.reminders?.find((r) => r.kind === k.kind)?.count ?? 0;
     if (n > 0) items.push({ tone: k.kind === 'Leaver' || k.kind === 'RetiredWithPasskey' ? 'warn' : 'info', text: <>{k.action(n)}</>, to: '/erinnerungen#' + k.id, cta: tr("Erinnerungen") });
   }
-  if (data.openTodos > 0) items.push({ tone: 'info', text: <>{tr("{openTodos} offene(s) ToDo(s): Personen, die einen Key bekommen sollen", { openTodos: data.openTodos })}</>, to: '/todos', cta: tr("ToDo-Liste") });
+  if (data.openRequests > 0) items.push({ tone: 'info', text: <>{data.openRequests === 1 ? tr("1 Person aus einer Anfrage (Ticket oder Erinnerung) wartet auf ihren Key") : tr("{n} Personen aus Anfragen (Ticket oder Erinnerung) warten auf ihren Key", { n: data.openRequests })}</>, to: '/batches?requests=1', cta: tr("Anfragen") });
   if (update?.updateAvailable && update.canApply) items.push({ tone: 'info', text: <>{tr("Version {latestVersion} ist verfügbar (installiert: {currentVersion})", { latestVersion: update.latestVersion, currentVersion: update.currentVersion })}</>, to: '/versionen', cta: tr("Was ist neu") });
   if (data.needsDetails > 0) items.push({ tone: 'info', text: <>{tr("{needsDetails} selbst registrierte Key(s) ohne Seriennummer/Firmware", { needsDetails: data.needsDetails })}</>, to: '/keys/identify', cta: tr("Nacherfassen") });
 

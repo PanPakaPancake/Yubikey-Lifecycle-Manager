@@ -332,6 +332,11 @@ public sealed class BatchService(
             if (item.Status is not (BatchItemStatus.Pending or BatchItemStatus.Failed))
                 throw ApiException.Conflict("item_locked", L.T("Nur offene oder fehlgeschlagene Personen können übersprungen werden."));
             item.Status = BatchItemStatus.Skipped;
+            if (batch.IsRequest)
+                audit.Add(AuditService.User(actor), AuditActions.BatchRequestCancelled, batch.TenantId, target: item.UserPrincipalName, details: new
+                {
+                    batch = batch.Id, batchName = batch.Name, item = item.Id, ticketId = batch.TicketId, ticketUrl = batch.TicketUrl, reason = L.T("In der Plattform übersprungen"),
+                });
         }
         else
         {
@@ -369,7 +374,7 @@ public sealed class BatchService(
             BatchStatus.Cancelled => AuditActions.BatchCancelled,
             BatchStatus.Completed => AuditActions.BatchCompleted,
             _ => AuditActions.BatchChanged,
-        }, batch.TenantId, target: batch.Name, details: new { batch = batch.Id, status = status.ToString(), counts });
+        }, batch.TenantId, target: batch.Name, details: new { batch = batch.Id, status = status.ToString(), ticketId = batch.TicketId, ticketUrl = batch.TicketUrl, counts });
         await db.SaveChangesAsync(ct);
     }
 
@@ -462,6 +467,11 @@ public sealed class BatchService(
             item.Error = null;
             item.ErrorCode = null;
             item.Note = job.Notes.Count > 0 ? string.Join(" ", job.Notes) : null;
+            if (await db.Batches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == item.BatchId) is { IsRequest: true } request)
+                audit.Add(actor is null ? AuditService.System : AuditService.User(actor), AuditActions.BatchRequestCompleted, request.TenantId, job.KeyId, item.UserPrincipalName, new
+                {
+                    batch = request.Id, batchName = request.Name, item = item.Id, ticketId = request.TicketId, ticketUrl = request.TicketUrl, serialNumber = job.SerialNumber, automatic = false,
+                });
         }
         else
         {
@@ -474,14 +484,17 @@ public sealed class BatchService(
     }
 
     /// <summary>A batch is done when nobody is open, running or failed any more.</summary>
-    internal static async Task CompleteIfFinishedAsync(YlmDbContext db, AuditService audit, Guid batchId, PlatformUser actor, CancellationToken ct = default)
+    internal static Task CompleteIfFinishedAsync(YlmDbContext db, AuditService audit, Guid batchId, PlatformUser actor, CancellationToken ct = default) =>
+        CompleteIfFinishedAsync(db, audit, batchId, AuditService.User(actor), ct);
+
+    internal static async Task CompleteIfFinishedAsync(YlmDbContext db, AuditService audit, Guid batchId, AuditActor actor, CancellationToken ct = default)
     {
         var batch = await db.Batches.Include(b => b.Items).FirstAsync(b => b.Id == batchId, ct);
         if (batch.Status != BatchStatus.Open) return;
         if (batch.Items.Any(i => i.Status is BatchItemStatus.Pending or BatchItemStatus.Running or BatchItemStatus.Failed)) return;
         batch.Status = BatchStatus.Completed;
         batch.CompletedAt = DateTimeOffset.UtcNow;
-        audit.Add(AuditService.User(actor), AuditActions.BatchCompleted, batch.TenantId, target: batch.Name, details: new { batch = batch.Id, counts = Counts(batch.Items) });
+        audit.Add(actor, AuditActions.BatchCompleted, batch.TenantId, target: batch.Name, details: new { batch = batch.Id, ticketId = batch.TicketId, counts = Counts(batch.Items) });
         await db.SaveChangesAsync(ct);
     }
 
@@ -540,6 +553,7 @@ public sealed class BatchService(
     public object Dto(RegistrationBatch b, Guid viewerId) => new
     {
         b.Id, b.TenantId, b.Name, b.Source, b.DefaultProfileId, Status = b.Status.ToString(), b.CreatedAt, b.CreatedByName, b.CompletedAt,
+        b.IsRequest, b.TicketId, b.TicketUrl, b.Note, b.DueDate,
         Counts = Counts(b.Items),
         Items = b.Items.Select(i => ItemDto(i, viewerId)).ToList(),
     };

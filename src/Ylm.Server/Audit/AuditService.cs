@@ -78,9 +78,12 @@ public static class AuditActions
     public const string ApprovalRejected = "approval.rejected";
     public const string ApprovalCancelled = "approval.cancelled";
     public const string ApprovalUsed = "approval.used";
-    public const string TodoCreated = "todo.created";
-    public const string TodoCompleted = "todo.completed";
-    public const string TodoCancelled = "todo.cancelled";
+    /// <summary>Anfrage angelegt (Ticketsystem über die API oder Erinnerung) oder Personen zu einer Anfrage hinzugefügt. Ersetzt todo.created.</summary>
+    public const string BatchRequestCreated = "batch.request_created";
+    /// <summary>Person aus einer Anfrage hat ihren Key (im Stapel oder auf anderem Weg). Ersetzt todo.completed.</summary>
+    public const string BatchRequestCompleted = "batch.request_completed";
+    /// <summary>Person aus einer Anfrage zurückgezogen oder übersprungen. Ersetzt todo.cancelled.</summary>
+    public const string BatchRequestCancelled = "batch.request_cancelled";
     public const string WebhookCreated = "webhook.created";
     public const string WebhookUpdated = "webhook.updated";
     public const string WebhookDeleted = "webhook.deleted";

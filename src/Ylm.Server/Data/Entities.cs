@@ -168,7 +168,7 @@ public sealed class Tenant
     public bool RemindLeavers { get; set; }
     /// <summary>Gesperrte oder ausgemusterte Keys melden, deren Passkey in Entra noch angemeldet ist.</summary>
     public bool RemindRetiredWithPasskey { get; set; }
-    /// <summary>Für Personen ohne Ersatz-Key automatisch ein ToDo anlegen.</summary>
+    /// <summary>Personen ohne Ersatz-Key automatisch in einen Stapel (Anfrage „Ersatz-Keys“) eintragen.</summary>
     public bool ReminderCreateTodos { get; set; }
 
     public bool AnyReminderEnabled => RemindUnusedKeys || RemindNoSpareKey || RemindLeavers || RemindRetiredWithPasskey;
@@ -380,7 +380,7 @@ public sealed class ApiKey
     public DateTimeOffset? LastUsedAt { get; set; }
     public DateTimeOffset? ExpiresAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
-    /// <summary>Rechte des Schlüssels, z. B. inventory.read oder todos.write (siehe ApiScopes). Gelten für alle Tenants des Schlüssels.</summary>
+    /// <summary>Rechte des Schlüssels, z. B. inventory.read oder batches.write (siehe ApiScopes). Gelten für alle Tenants des Schlüssels.</summary>
     public List<string> Scopes { get; set; } = [];
 }
 
@@ -403,6 +403,17 @@ public sealed class RegistrationBatch
     public Guid? CreatedById { get; set; }
     public string? CreatedByName { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
+    /// <summary>
+    /// Anfrage: angelegt von einem Ticketsystem über die API oder von einer Erinnerung (früher ToDo-Liste).
+    /// Personen einer Anfrage gelten auch als versorgt, wenn sie ihren Key auf anderem Weg bekommen (Einzel-Wizard, geteilter Key).
+    /// </summary>
+    public bool IsRequest { get; set; }
+    public string? TicketId { get; set; }
+    public string? TicketUrl { get; set; }
+    public string? Note { get; set; }
+    public DateOnly? DueDate { get; set; }
+    /// <summary>API-Schlüssel, der die Anfrage angelegt hat.</summary>
+    public Guid? ApiKeyId { get; set; }
     public List<RegistrationBatchItem> Items { get; set; } = [];
 }
 
@@ -486,34 +497,6 @@ public sealed class RegistrationApproval
     public DateTimeOffset? UsedAt { get; set; }
     /// <summary>Registrierung: der Key, auf den registriert wurde (nach Verwendung). Entfernen: der betroffene Key (ab Antrag).</summary>
     public Guid? KeyId { get; set; }
-}
-
-public enum TodoStatus { Open = 0, Done = 1, Cancelled = 2 }
-
-/// <summary>ToDo-Liste (V2): Ticketsystem oder Admin meldet eine Person, die einen Key bekommen soll.</summary>
-public sealed class RegistrationTodo
-{
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid TenantId { get; set; }
-    public string EntraUserId { get; set; } = "";
-    public string UserPrincipalName { get; set; } = "";
-    public string? UserDisplayName { get; set; }
-    public string? Department { get; set; }
-    public string? TicketId { get; set; }
-    public string? TicketUrl { get; set; }
-    public string? Note { get; set; }
-    public Guid? ProfileId { get; set; }
-    public DateOnly? DueDate { get; set; }
-    /// <summary>Herkunft, z. B. „API: Ticketsystem“ oder „Manuell“.</summary>
-    public string Source { get; set; } = "";
-    public Guid? ApiKeyId { get; set; }
-    public TodoStatus Status { get; set; } = TodoStatus.Open;
-    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
-    public string? CreatedByName { get; set; }
-    public DateTimeOffset? CompletedAt { get; set; }
-    public string? CompletedByName { get; set; }
-    public Guid? KeyId { get; set; }
-    public string? CancelReason { get; set; }
 }
 
 /// <summary>Webhook (V2): Ereignisse aus dem Audit-Log werden signiert an eine URL geschickt.</summary>
@@ -666,5 +649,6 @@ public sealed class ReminderState
     public DateTimeOffset? DismissedAt { get; set; }
     public string? DismissedByName { get; set; }
     public string? DismissNote { get; set; }
-    public Guid? TodoId { get; set; }
+    /// <summary>Stapel (Anfrage), in den die Person für einen Ersatz-Key eingetragen wurde.</summary>
+    public Guid? BatchId { get; set; }
 }

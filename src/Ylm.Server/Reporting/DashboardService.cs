@@ -24,7 +24,8 @@ public sealed record Dashboard(
     int VulnerableKeys,
     int ForcePinChangeUnsupported,
     IReadOnlyList<object> Tenants,
-    int OpenTodos = 0,
+    /// <summary>Personen in offenen Stapeln aus Ticketsystem oder Erinnerung, die noch auf ihren Key warten (früher offene ToDos).</summary>
+    int OpenRequests = 0,
     int PendingApprovals = 0,
     bool TargetAllUsers = false,
     IReadOnlyList<AdvisoryCount>? Advisories = null,
@@ -40,7 +41,7 @@ public sealed class DashboardService(YlmDbContext db, ReminderService reminders)
         var regs = await db.Registrations.AsNoTracking().Where(r => tenantIds.Contains(r.TenantId))
             .Select(r => new { r.TenantId, r.EntraUserId, r.RegisteredAt, r.RemovedAt, r.Source }).ToListAsync(ct);
         var tenants = await db.Tenants.AsNoTracking().Where(t => tenantIds.Contains(t.Id)).OrderBy(t => t.DisplayName).ToListAsync(ct);
-        var openTodos = await db.Todos.CountAsync(t => tenantIds.Contains(t.TenantId) && t.Status == TodoStatus.Open, ct);
+        var openRequests = await Registration.BatchRequestService.OpenPeopleAsync(db, tenantIds, ct);
         var pendingApprovals = await db.Approvals.CountAsync(a => tenantIds.Contains(a.TenantId) && a.Status == ApprovalStatus.Pending, ct);
 
         var byStatus = Enum.GetValues<KeyStatus>().ToDictionary(s => s.ToString(), s => keys.Count(k => k.Status == s));
@@ -99,7 +100,7 @@ public sealed class DashboardService(YlmDbContext db, ReminderService reminders)
                 UsersWithKey = regs.Where(r => r.TenantId == t.Id && r.RemovedAt == null).Select(r => r.EntraUserId).Distinct().Count(),
                 ChecksFailed = Tenants.TenantCheckService.ReadChecks(t).Count(c => c.Status == CheckStatus.Failed),
             }).ToList(),
-            openTodos,
+            openRequests,
             pendingApprovals,
             // No include groups anywhere: the target audience is every enabled member account.
             tenants.Count > 0 && tenants.All(t => t.TargetIncludeGroups.Count == 0),

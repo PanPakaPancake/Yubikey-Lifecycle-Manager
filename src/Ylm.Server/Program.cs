@@ -184,6 +184,8 @@ builder.Services.AddOpenApi(PublicApiEndpoints.GroupName, o =>
         var info = ApiScopes.Catalog.FirstOrDefault(c => c.Id == scope);
         var note = info is null ? L.T("Braucht kein besonderes Recht.") : L.F($"Benötigtes Recht: `{info.Id}` ({info.Label}).");
         op.Description = string.IsNullOrWhiteSpace(op.Description) ? note : op.Description + "\n\n" + note;
+        // Veraltete Endpunkte (z. B. die frühere ToDo-Liste) als deprecated kennzeichnen.
+        if (ctx.Description.ActionDescriptor.EndpointMetadata.OfType<ObsoleteAttribute>().Any()) op.Deprecated = true;
         return Task.CompletedTask;
     });
 });
@@ -232,7 +234,6 @@ app.MapRegistration();
 app.MapBatches();
 app.MapSharedKeys();
 app.MapApprovals();
-app.MapTodos();
 Ylm.Server.Integrations.IntegrationEndpoints.MapIntegrations(app);
 app.MapReporting();
 app.MapReminders();

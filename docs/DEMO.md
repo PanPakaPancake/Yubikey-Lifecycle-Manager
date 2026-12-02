@@ -67,7 +67,7 @@ Die Demo zeigt die komplette Oberfläche mit erfundenen Tenants, Personen und Yu
 
 Starten mit den Befehlen oben, dann **http://localhost:8099** öffnen und eine Rolle wählen (Owner, Operator, Helpdesk, Auditor). `down` hält die Demo an, `down -v` löscht ihre Daten, beim nächsten Start entstehen frische Beispieldaten.
 
-Enthalten sind zwei Kunden-Tenants (Contoso Demo GmbH, Fabrikam Demo AG), ein Partnerlager, Keys mit älterer Firmware und Sicherheitshinweisen, selbst registrierte Keys zum Nacherfassen, ein verlorener, ein ausgemusterter, ein geteilter und ein Breakglass-Key, Anmeldemethoden für die Rollout-Übersicht, eine fehlgeschlagene Prüfung der FIDO2-Richtlinie bei Contoso („Jetzt beheben“), offene ToDos und ein Audit-Log.
+Enthalten sind zwei Kunden-Tenants (Contoso Demo GmbH, Fabrikam Demo AG), ein Partnerlager, Keys mit älterer Firmware und Sicherheitshinweisen, selbst registrierte Keys zum Nacherfassen, ein verlorener, ein ausgemusterter, ein geteilter und ein Breakglass-Key, Anmeldemethoden für die Rollout-Übersicht, eine fehlgeschlagene Prüfung der FIDO2-Richtlinie bei Contoso („Jetzt beheben“), ein offener Stapel aus dem Ticketsystem (Anfrage) und ein Audit-Log.
 
 Nicht möglich sind die Anmeldung mit Microsoft, der Setup-Assistent, das Registrieren von Keys (braucht Agent und echten YubiKey) und Mails (stehen nur im Log).
 

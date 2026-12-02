@@ -127,7 +127,6 @@ public sealed class ReportMailService(YlmDbContext db, IMailSender sender, Dashb
             var org = (await db.Installation.AsNoTracking().FirstAsync(ct)).OrganizationName;
             var scope = s.AllTenants ? L.T("Alle Tenants") : tenants.Count == 1 ? tenants[0].DisplayName : $"{tenants.Count} Tenants";
             var d = await dashboards.BuildAsync(ids, ct: ct);
-            var openTodos = await db.Todos.CountAsync(t => ids.Contains(t.TenantId) && t.Status == TodoStatus.Open, ct);
             var pendingApprovals = await db.Approvals.CountAsync(a => ids.Contains(a.TenantId) && a.Status == ApprovalStatus.Pending, ct);
             var brand = await new Setup.BrandingService(db).ResolveAsync(ids.Count == 1 ? ids[0] : null, ct);
             byte[] reportPdf;
@@ -144,7 +143,7 @@ public sealed class ReportMailService(YlmDbContext db, IMailSender sender, Dashb
                 (L.T("Abdeckung der Zielgruppe"), d.CoveragePercent is { } c ? $"{c:0.#} %" : "–"),
                 (L.T("Keys mit Sicherheitshinweis"), d.VulnerableKeys.ToString()),
                 (L.T("Ohne Seriennummer (nachzuerfassen)"), d.NeedsDetails.ToString()),
-                (L.T("Offene ToDos"), openTodos.ToString()),
+                (L.T("Offene Anfragen (Personen in Stapeln)"), d.OpenRequests.ToString()),
                 (L.T("Offene Freigaben"), pendingApprovals.ToString()),
             };
             var html = new StringBuilder();
