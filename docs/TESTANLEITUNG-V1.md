@@ -512,19 +512,22 @@ Vorbereitung: eine Testperson registriert selbst einen YubiKey unter `https://my
 - Passt das Modell nicht zu dem, was Entra meldet: Warnung mit **Trotzdem zuordnen**.
 - Lag derselbe Key schon im Lager (Wareneingang), werden beide Einträge zusammengeführt; Tags und Zusatzfelder bleiben erhalten.
 
-### 5.15 ToDo-Liste (ab V2)
+### 5.15 Stapel aus dem Ticketsystem (ab 0.14.3, ersetzt die ToDo-Liste)
 
-1. **ToDo-Liste** → **Person eintragen** → Person suchen, Ticket-Nummer eintragen → **Eintragen**.
-2. Beim ToDo **Registrieren**: der Einzel-Wizard öffnet sich mit der Person schon gesucht. Registrierung durchführen.
-3. Zurück in der ToDo-Liste: das ToDo steht auf **Erledigt** und verlinkt den Key.
-4. Per API (Ticketsystem): unter **Globale Einstellungen** einen API-Schlüssel mit **ToDo-Liste schreiben** anlegen, dann:
+1. Unter **Globale Einstellungen** einen API-Schlüssel mit der Vorlage **Lesen + Stapel anlegen** anlegen, dann:
 
 ```bash
-curl -X POST https://<plattform>/api/v1/todos -H "X-Api-Key: ylm_…" -H "Content-Type: application/json" \
-  -d '{"tenant":"contoso.onmicrosoft.com","userPrincipalName":"anna@contoso.com","ticketId":"INC-4711"}'
+curl -X POST https://<plattform>/api/v1/batches -H "X-Api-Key: ylm_…" -H "Content-Type: application/json" \
+  -d '{"tenant":"contoso.onmicrosoft.com","ticketId":"INC-4711","people":[{"userPrincipalName":"anna@contoso.com"},{"userPrincipalName":"ben@contoso.com"}]}'
 ```
 
-**Erwartet:** `201` für ein neues ToDo, `200` wenn für die Person schon ein offenes ToDo existiert, `422` bei unbekannter Person, `403` mit einem Schlüssel ohne Schreibrecht. Mehrere offene ToDos lassen sich auswählen und **als Stapel registrieren**.
+2. **Registrieren → Stapel**, Reiter **Anfragen**: Der Stapel „Ticket INC-4711“ steht da, mit Ticket-Nummer; auf der Übersicht steht unter Handlungsbedarf „2 Personen aus Anfragen … warten auf ihren Key“.
+3. Denselben Aufruf noch einmal schicken: kein zweiter Stapel, keine doppelten Personen (`200`).
+4. Für Ben im **Einzel-Wizard** einen Key registrieren. Im Stapel steht Ben danach auf **Registriert** mit der Notiz „Key außerhalb des Stapels registriert.“.
+5. Anna im Stapel am Agent abarbeiten (**Abarbeiten starten**, Key einstecken). Danach ist der Stapel **Abgeschlossen**.
+6. Alte Schnittstelle: `POST /api/v1/todos` mit `{"userPrincipalName":"anna@contoso.com"}` legt einen Stapel „Anfrage: Anna …“ an; die Antwort hat den Header `Deprecation: true`.
+
+**Erwartet:** `201` für einen neuen Stapel, `200` beim gleichen Ticket, `422` bei unbekannter Person, `403` mit einem Schlüssel ohne Schreibrecht. Der Menüpunkt „ToDo-Liste“ ist weg; ein altes Lesezeichen auf `/todos` landet bei den Anfragen.
 
 ---
 
@@ -564,7 +567,7 @@ Alles unter **Benachrichtigungen** (Partnerebene, Recht „API und Integrationen
 ### 6.1 Webhooks
 
 1. Auf `https://webhook.site` eine Test-URL holen.
-2. **Webhook anlegen** → Name, URL, Ereignisse (z. B. „Key registriert“, „ToDo erledigt“). Das angezeigte Geheimnis notieren; es erscheint nur einmal.
+2. **Webhook anlegen** → Name, URL, Ereignisse (z. B. „Key registriert“, „Anfrage erledigt (Person hat ihren Key)“). Das angezeigte Geheimnis notieren; es erscheint nur einmal.
 3. **Testen**, danach eine echte Aktion auslösen (z. B. Key sperren).
 
 **Erwartet:** Ein `POST` mit JSON und den Headern `X-YLM-Event`, `X-YLM-Delivery`, `X-YLM-Timestamp` und `X-YLM-Signature: sha256=…` (HMAC-SHA256 über `Timestamp + "." + Body` mit dem Geheimnis). Im **Protokoll** steht jede Zustellung; Fehlschläge werden nach 1 und 5 Minuten, 30 Minuten, 2 und 6 Stunden wiederholt.
@@ -575,9 +578,9 @@ Voraussetzung: Mailserver ist im Reiter **Mail-Berichte** eingetragen (siehe 6.3
 
 1. Reiter **Mail-Alarme** → **Mail-Alarm anlegen** → Name, Empfänger (mehrere mit Komma), unter **Nur ausgewählte** z. B. „Key gesperrt“ und „Freigabe beantragt“ anhaken → **Speichern**.
 2. **Testen**: eine Testmail kommt an.
-3. Einen Key sperren, danach eine Person in die ToDo-Liste eintragen.
+3. Einen Key sperren, danach per API einen Stapel mit einer Person anlegen (siehe 5.15).
 
-**Erwartet:** Für das Sperren kommt innerhalb einer Minute eine Mail mit Betreff „[YubiKey] Key gesperrt: …“ und Tenant, Seriennummer und Auslöser im Text. Für das ToDo kommt keine Mail, weil es nicht ausgewählt ist. Im **Protokoll** des Alarms steht nur die Mail zum Sperren.
+**Erwartet:** Für das Sperren kommt innerhalb einer Minute eine Mail mit Betreff „[YubiKey] Key gesperrt: …“ und Tenant, Seriennummer und Auslöser im Text. Für den Stapel kommt keine Mail, weil das Ereignis nicht ausgewählt ist. Im **Protokoll** des Alarms steht nur die Mail zum Sperren.
 
 ### 6.3 Mail-Berichte
 
@@ -614,7 +617,7 @@ curl -X PATCH https://<plattform>/api/v1/keys/<key-id> -H "X-Api-Key: ylm_…" -
 4. (Optional, nur mit einem Test-Key) `curl -X POST …/api/v1/keys/<key-id>/lock -d '{"reason":"Lost","note":"Test"}'`: Key gesperrt, Passkey in Entra weg, Audit-Log `key.locked`.
 5. `curl …/api/v1/audit?action=key.` mit einem Schlüssel mit Recht **Audit-Log lesen**: die Einträge aus 3 und 4.
 6. Beim ersten Schlüssel **Rechte ändern** → Häkchen **Kennzahlen lesen** abwählen → Speichern. `GET /api/v1/summary` antwortet jetzt `403`; Audit-Log `apikey.scope_changed` mit vorher/nachher.
-7. Ein Schlüssel, der vor dem Update angelegt wurde, hat dieselben Rechte wie vorher (ohne Audit-Log lesen; ToDo schreiben nur, wenn es angehakt war).
+7. Ein Schlüssel, der vor dem Update angelegt wurde, hat dieselben Rechte wie vorher (ohne Audit-Log lesen; Stapel anlegen, früher „ToDo schreiben“, nur wenn es angehakt war).
 
 ## 7. Optionale Prüfung der Anmeldemethode (Abschlusstest)
 
@@ -711,7 +714,7 @@ YubiKey 2:         Modell ________  FW ______  SN ________
 [ ] 5.12 Geteilter Key: Verwahrer, mehrere Konten, ein PIN-Brief
 [ ] 5.13 Breakglass mit Vier-Augen-Freigabe
 [ ] 5.14 Nacherfassen
-[ ] 5.15 ToDo-Liste (Oberfläche und API)
+[ ] 5.15 Stapel aus dem Ticketsystem (API, Anfragen, alte ToDo-API)
 [ ] 6.1  Webhooks mit Signatur
 [ ] 6.2  Mail-Alarm nur für ausgewählte Ereignisse
 [ ] 6.3  Mail-Bericht mit PDF

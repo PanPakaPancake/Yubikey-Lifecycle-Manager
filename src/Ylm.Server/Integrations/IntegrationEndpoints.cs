@@ -90,7 +90,7 @@ public static class IntegrationEndpoints
                 Name = body.Name.Trim(), Channel = body.Channel,
                 Url = isMail ? "" : ValidateUrl(body.Url ?? ""), Recipients = isMail ? ValidateRecipients(body.Recipients) : [],
                 SecretProtected = secret is null ? "" : hooks.Protect(secret),
-                Events = (body.Events ?? []).Where(e => WebhookService.Catalog.Any(c => c.Type == e)).Distinct().ToList(),
+                Events = WebhookService.NormalizeEvents(body.Events),
                 AllTenants = body.AllTenants, TenantIds = await ValidateTenantsAsync(db, body.AllTenants, body.TenantIds), IsActive = body.IsActive, CreatedBy = user.Upn,
             };
             await hooks.EnsureCursorAsync();
@@ -108,7 +108,7 @@ public static class IntegrationEndpoints
             w.Name = body.Name.Trim();
             if (w.Channel == WebhookChannel.Mail) w.Recipients = ValidateRecipients(body.Recipients);
             else w.Url = ValidateUrl(body.Url ?? "");
-            w.Events = (body.Events ?? []).Where(e => WebhookService.Catalog.Any(c => c.Type == e)).Distinct().ToList();
+            w.Events = WebhookService.NormalizeEvents(body.Events);
             w.TenantIds = await ValidateTenantsAsync(db, body.AllTenants, body.TenantIds);
             w.AllTenants = body.AllTenants;
             w.IsActive = body.IsActive;

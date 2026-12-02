@@ -31,7 +31,6 @@ public sealed class YlmDbContext(DbContextOptions<YlmDbContext> options) : DbCon
     public DbSet<RegistrationBatch> Batches => Set<RegistrationBatch>();
     public DbSet<RegistrationBatchItem> BatchItems => Set<RegistrationBatchItem>();
     public DbSet<RegistrationApproval> Approvals => Set<RegistrationApproval>();
-    public DbSet<RegistrationTodo> Todos => Set<RegistrationTodo>();
     public DbSet<WebhookSubscription> Webhooks => Set<WebhookSubscription>();
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
     public DbSet<IntegrationState> IntegrationState => Set<IntegrationState>();
@@ -204,14 +203,6 @@ public sealed class YlmDbContext(DbContextOptions<YlmDbContext> options) : DbCon
             e.ToTable("registration_approvals");
             e.HasIndex(x => new { x.TenantId, x.Status });
             e.HasIndex(x => x.KeyId);
-            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
-        });
-
-        b.Entity<RegistrationTodo>(e =>
-        {
-            e.ToTable("registration_todos");
-            e.HasIndex(x => new { x.TenantId, x.Status });
-            e.HasIndex(x => new { x.TenantId, x.EntraUserId });
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
         });
 

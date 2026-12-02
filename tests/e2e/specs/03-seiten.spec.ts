@@ -7,7 +7,7 @@ const pages: { path: string; heading: RegExp }[] = [
   { path: '/sicherheitshinweise', heading: /Sicherheitshinweise/ },
   { path: '/rollout', heading: /Rollout/ },
   { path: '/register', heading: /Key registrieren/ },
-  { path: '/todos', heading: /ToDo/ },
+  { path: '/batches', heading: /Stapelregistrierung/ },
   { path: '/audit', heading: /Audit/ },
   { path: '/tenants', heading: /Tenants/ },
   { path: '/partner/stock', heading: /Partnerlager/ },

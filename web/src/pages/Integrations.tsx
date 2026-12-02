@@ -73,7 +73,7 @@ function Webhooks({ channel }: { channel: Channel }) {
         {mail ? <p className="small muted" style={{ marginTop: 0 }}>
           {tr("Bei ausgewählten Ereignissen (z. B. Key gesperrt, Sync fehlgeschlagen, Freigabe beantragt) geht sofort eine Mail an die Empfänger. Versand über den Mailserver aus dem Reiter „Mail-Berichte“; fehlgeschlagene Mails werden wie Webhooks wiederholt.")}
         </p> : <p className="small muted" style={{ marginTop: 0 }}>
-          {tr("Bei Ereignissen (Key registriert, gesperrt, ToDo erledigt …) schickt die Plattform ein JSON per")} <code>{tr("POST")}</code>{tr(". Jede Zustellung ist signiert:")}
+          {tr("Bei Ereignissen (Key registriert, gesperrt, Anfrage erledigt …) schickt die Plattform ein JSON per")} <code>{tr("POST")}</code>{tr(". Jede Zustellung ist signiert:")}
           <code> {tr("X-YLM-Signature: sha256=HMAC(Geheimnis, X-YLM-Timestamp + \".\" + Body)")}</code>{tr(". Fehlgeschlagene Zustellungen werden nach 1 und 5 Minuten, 30 Minuten, 2 und 6 Stunden wiederholt.")}
         </p>}
         {secret && <Info tone="ok">{tr("Geheimnis, nur jetzt sichtbar:")} <code style={{ wordBreak: 'break-all' }}>{secret}</code> <button className="link" onClick={() => void navigator.clipboard?.writeText(secret)}>{tr("Kopieren")}</button></Info>}

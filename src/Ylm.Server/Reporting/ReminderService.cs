@@ -2,6 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Ylm.Core;
 using Ylm.Server.Audit;
 using Ylm.Server.Data;
+using Ylm.Server.Graph;
+using Ylm.Server.Infrastructure;
+using Ylm.Server.Registration;
 using Ylm.Contracts.Localization;
 
 namespace Ylm.Server.Reporting;
@@ -14,7 +17,7 @@ public sealed record ReminderFinding(
     Guid? KeyId, int? SerialNumber, string? Model, string? KeyStatus, string? Usage,
     string? EntraUserId, string? UserPrincipalName, string? UserDisplayName,
     DateTimeOffset? Since, string Detail,
-    DateTimeOffset? FirstSeenAt, bool Dismissed, string? DismissedByName, DateTimeOffset? DismissedAt, string? DismissNote, Guid? TodoId);
+    DateTimeOffset? FirstSeenAt, bool Dismissed, string? DismissedByName, DateTimeOffset? DismissedAt, string? DismissNote, Guid? BatchId);
 
 /// <summary>Einstellungen der Erinnerungen eines Tenants (für Übersicht und Seite).</summary>
 public sealed record ReminderTenantSettings(Guid TenantId, string TenantName, bool UnusedKeys, int UnusedKeyDays, bool NoSpareKey, bool Leavers, bool RetiredWithPasskey, bool CreateTodos);
@@ -68,7 +71,7 @@ public sealed class ReminderService(YlmDbContext db, AuditService audit)
         var items = raw.Select(f =>
         {
             var s = byKey.GetValueOrDefault((f.TenantId, Enum.Parse<ReminderKind>(f.Kind), f.Subject));
-            return s is null ? f : f with { FirstSeenAt = s.FirstSeenAt, Dismissed = s.DismissedAt != null, DismissedAt = s.DismissedAt, DismissedByName = s.DismissedByName, DismissNote = s.DismissNote, TodoId = s.TodoId };
+            return s is null ? f : f with { FirstSeenAt = s.FirstSeenAt, Dismissed = s.DismissedAt != null, DismissedAt = s.DismissedAt, DismissedByName = s.DismissedByName, DismissNote = s.DismissNote, BatchId = s.BatchId };
         }).ToList();
         var counts = Kinds.Select(k => new ReminderCount(k.ToString(), items.Count(i => i.Kind == k.ToString() && !i.Dismissed))).ToList();
         return new ReminderOverview(tenants.Select(SettingsOf).ToList(), counts, includeDismissed ? items : items.Where(i => !i.Dismissed).ToList(), withoutUsage);
@@ -166,7 +169,7 @@ public sealed class ReminderService(YlmDbContext db, AuditService audit)
 
     /// <summary>
     /// Nach jedem Sync (und nach Änderung der Einstellungen): neue Erinnerungen merken und einmal melden,
-    /// je Art ein Eintrag im Audit-Log (für Webhooks und Mail-Alarme), optional ToDos für fehlende Ersatz-Keys.
+    /// je Art ein Eintrag im Audit-Log (für Webhooks und Mail-Alarme), optional ein Stapel für fehlende Ersatz-Keys.
     /// Erledigte Erinnerungen werden vergessen, damit sie bei erneutem Auftreten wieder gemeldet werden.
     /// </summary>
     public async Task<int> EvaluateAsync(Tenant tenant, AuditActor actor, CancellationToken ct = default, DateTimeOffset? now = null)
@@ -179,26 +182,32 @@ public sealed class ReminderService(YlmDbContext db, AuditService audit)
         db.ReminderStates.RemoveRange(states.Where(s => IsEnabled(tenant, s.Kind) && !current.Contains((s.Kind, s.Subject))));
         var known = states.Select(s => (s.Kind, s.Subject)).ToHashSet();
         var fresh = findings.Where(f => !known.Contains((Enum.Parse<ReminderKind>(f.Kind), f.Subject))).ToList();
-        var openTodoUsers = tenant.ReminderCreateTodos
-            ? (await db.Todos.Where(x => x.TenantId == tenant.Id && x.Status == TodoStatus.Open).Select(x => x.EntraUserId).ToListAsync(ct)).ToHashSet()
+        // Personen, die schon offen in einer Anfrage stehen, kommen nicht noch einmal in einen Stapel.
+        var waiting = tenant.ReminderCreateTodos
+            ? (await db.BatchItems.Where(i => (i.Status == BatchItemStatus.Pending || i.Status == BatchItemStatus.Failed || i.Status == BatchItemStatus.Running)
+                && db.Batches.Any(b => b.Id == i.BatchId && b.TenantId == tenant.Id && b.IsRequest && b.Status == BatchStatus.Open)).Select(i => i.EntraUserId).ToListAsync(ct)).ToHashSet()
             : [];
+        var spare = new List<(ReminderState State, GraphUser User, RequestPerson Person)>();
 
         foreach (var f in fresh)
         {
             var state = new ReminderState { TenantId = tenant.Id, Kind = Enum.Parse<ReminderKind>(f.Kind), Subject = f.Subject, FirstSeenAt = at };
-            if (state.Kind == ReminderKind.NoSpareKey && tenant.ReminderCreateTodos && f.EntraUserId is { } uid && openTodoUsers.Add(uid))
-            {
-                var todo = new RegistrationTodo
-                {
-                    TenantId = tenant.Id, EntraUserId = uid, UserPrincipalName = f.UserPrincipalName ?? uid, UserDisplayName = f.UserDisplayName,
-                    Note = L.F($"Ersatz-Key ausgeben: bisher nur Key {f.SerialNumber?.ToString() ?? f.Model ?? ""}").TrimEnd(),
-                    Source = L.T("Erinnerung: Ersatz-Key"), CreatedByName = L.T("Erinnerungen"),
-                };
-                db.Todos.Add(todo);
-                state.TodoId = todo.Id;
-                audit.Add(actor, AuditActions.TodoCreated, tenant.Id, target: todo.UserPrincipalName, details: new { todo = todo.Id, source = todo.Source });
-            }
+            if (state.Kind == ReminderKind.NoSpareKey && tenant.ReminderCreateTodos && f.EntraUserId is { } uid && waiting.Add(uid))
+                spare.Add((state, new GraphUser(uid, f.UserPrincipalName ?? uid, f.UserDisplayName, null, null, true), new RequestPerson(uid, null, null)));
             db.ReminderStates.Add(state);
+        }
+
+        // Ersatz-Keys: alle neuen Personen in einen gemeinsamen Stapel (offener Stapel der Erinnerung wird weiter benutzt).
+        if (spare.Count > 0)
+        {
+            try
+            {
+                var spec = new RequestSpec(L.T("Ersatz-Keys (Erinnerung)"), L.T("Erinnerung: Ersatz-Key"), null, null,
+                    L.T("Personen mit nur einem Key: einen zweiten Key registrieren und getrennt aufbewahren lassen."), null, null, null, ReuseBySource: true);
+                var (batch, _, _) = await BatchRequestService.AddResolvedAsync(db, null, audit, actor, tenant.Id, spec, spare.Select(x => (x.User, x.Person)).ToList(), ct);
+                foreach (var x in spare) x.State.BatchId = batch.Id;
+            }
+            catch (ApiException) { /* kein Profil im Tenant: nur erinnern */ }
         }
 
         foreach (var group in fresh.GroupBy(f => Enum.Parse<ReminderKind>(f.Kind)))

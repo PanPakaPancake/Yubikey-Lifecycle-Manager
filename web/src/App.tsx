@@ -30,7 +30,6 @@ import PlatformPage from './pages/Platform';
 import PartnerStockPage from './pages/PartnerStock';
 import SharedWizardPage from './pages/SharedWizard';
 import ApprovalsPage from './pages/Approvals';
-import TodosPage from './pages/Todos';
 import IdentifyPage from './pages/Identify';
 import IntegrationsPage from './pages/Integrations';
 import PasskeyInfoPage from './pages/PasskeyInfo';
@@ -138,7 +137,6 @@ function Shell({ me, can, logout }: { me: Me; can: (p: string) => boolean | unde
           {reminders && item('/erinnerungen', 'bell', tr("Erinnerungen"))}
           {can('ReadReports') && item('/rollout', 'target', tr("Rollout Übersicht"))}
           {can('RegisterKeys') && <NavLink to="/register" className={() => (isRegisterPath(location.pathname) ? 'active' : '')}><Icon name="keyPlus" /><span className="nav-label">{tr("Registrieren")}</span></NavLink>}
-          {can('RegisterKeys') && item('/todos', 'list', tr("ToDo-Liste"))}
           {fourEyes && item('/approvals', 'shield', tr("Freigaben"))}
           {tenant && item('/tenant', 'building', tr("Tenant-Einstellungen"))}
           {can('ReadAudit') && item('/audit', 'scroll', tr("Audit-Log"))}
@@ -205,7 +203,8 @@ function Shell({ me, can, logout }: { me: Me; can: (p: string) => boolean | unde
           <Route path="/keys/:id" element={<KeyDetailPage />} />
           <Route path="/register" element={<WizardPage />} />
           <Route path="/register/shared" element={<SharedWizardPage />} />
-          <Route path="/todos" element={<TodosPage />} />
+          {/* Bis 0.14.2 gab es die ToDo-Liste; Anfragen aus dem Ticketsystem sind jetzt Stapel. */}
+          <Route path="/todos" element={<Navigate to="/batches?requests=1" replace />} />
           <Route path="/approvals" element={<ApprovalsPage />} />
           <Route path="/batches" element={<BatchesPage />} />
           <Route path="/batches/new" element={<NewBatchPage />} />

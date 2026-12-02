@@ -72,10 +72,12 @@ public sealed class ApiKeyScopeTests : IAsyncLifetime
         Assert.Contains("reports.read", await summary.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/v1/assignments")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/v1/todos")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/v1/batches")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/v1/audit")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await c.PatchAsJsonAsync($"/api/v1/keys/{_contosoKey}", new { tags = new[] { "x" } })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync($"/api/v1/keys/{_contosoKey}/lock", new { reason = "Lost" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync("/api/v1/todos", new { userPrincipalName = "anna@contoso.com" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync("/api/v1/batches", new { people = new[] { new { userPrincipalName = "anna@contoso.com" } } })).StatusCode);
     }
 
     [Fact]
@@ -116,10 +118,10 @@ public sealed class ApiKeyScopeTests : IAsyncLifetime
         var catalog = await Json(await _owner.GetAsync("/api/api-keys/scopes"));
         Assert.Contains(catalog.EnumerateArray(), s => s.GetProperty("id").GetString() == "keys.lock" && s.GetProperty("write").GetBoolean());
 
-        // Ohne Angabe wie bisher: alles Lesende, mit allowTodoWrite zusätzlich ToDo schreiben.
+        // Ohne Angabe wie bisher: alles Lesende, mit allowTodoWrite zusätzlich Stapel anlegen (früher ToDo schreiben).
         var (legacy, legacyId) = await KeyAsync(new { name = "Alt", allTenants = true, allowTodoWrite = true });
         var me = await Json(await legacy.GetAsync("/api/v1/me"));
-        Assert.Equal(["inventory.read", "assignments.read", "reports.read", "todos.read", "todos.write"], me.GetProperty("scopes").EnumerateArray().Select(s => s.GetString()));
+        Assert.Equal(["inventory.read", "assignments.read", "reports.read", "batches.read", "batches.write"], me.GetProperty("scopes").EnumerateArray().Select(s => s.GetString()));
 
         (await _owner.PutAsJsonAsync($"/api/api-keys/{legacyId}/scope", new { allTenants = false, tenantIds = new[] { _fabrikam }, scopes = new[] { "reports.read" } })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Forbidden, (await legacy.GetAsync("/api/v1/keys")).StatusCode);

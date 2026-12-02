@@ -309,7 +309,7 @@ public sealed class SharedKeyService(
                     serial = key.SerialNumber, firmware = key.FirmwareVersion, model = key.Model, profile = profile.Name, usage = req.Usage.ToString(), custodian = req.Custodian,
                     pinStrategy = newPin ? profile.PinStrategy.ToString() : "existing", reset, entraMethodId = method.Id, agent = agent.MachineName, approval = approval?.Id,
                 });
-                await TodoService.CompleteForUserAsync(db, audit, tenantId, user.Id, inv.Id, actor, ct);
+                await BatchRequestService.CompleteForUserAsync(db, audit, tenantId, user.Id, inv.Id, key.SerialNumber, actor, ct);
                 await db.SaveChangesAsync(ct);
                 registered.Add(user.UserPrincipalName);
             }

@@ -266,7 +266,7 @@ public sealed class RegistrationService(
                 pinStrategy = profile.PinStrategy.ToString(), pinChangeForced = forced, reset, overrides = overridden.Select(o => o.Code.ToString()),
                 entraMethodId = method.Id, agent = agent.MachineName,
             });
-            await TodoService.CompleteForUserAsync(db, audit, tenantId, user.Id, inv.Id, actor, ct);
+            await BatchRequestService.CompleteForUserAsync(db, audit, tenantId, user.Id, inv.Id, key.SerialNumber, actor, ct);
             await db.SaveChangesAsync(ct);
             job.KeyId = inv.Id;
             job.SerialNumber = key.SerialNumber;

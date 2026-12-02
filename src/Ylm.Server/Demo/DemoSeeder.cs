@@ -121,18 +121,22 @@ public sealed class DemoSeeder(YlmDbContext db, DemoGraphFactory graphs, SyncSer
                 CreatedAt = now.AddDays(-700), UpdatedAt = now.AddDays(-40), StatusChangedAt = now.AddDays(-40),
             });
 
-            if (g.TenantId == DemoData.ContosoTenantId)
+            if (g.TenantId == DemoData.ContosoTenantId && standard is not null)
             {
-                foreach (var (person, ticket) in g.Users.Where(u => !g.Fido2.ContainsKey(u.Id) && u.AccountEnabled && u.Id != lostOwner.Id).Take(3).Select((u, i) => (u, 20431 + i * 17)))
+                // Ein Stapel aus dem Ticketsystem (früher ToDo-Liste): neue Mitarbeitende, Key zum ersten Arbeitstag.
+                var request = new RegistrationBatch
                 {
-                    db.Todos.Add(new RegistrationTodo
+                    TenantId = tenant.Id, Name = "Ticket INC-20431", Source = "API: Ticketsystem (Demo)", DefaultProfileId = standard.Id, IsRequest = true,
+                    TicketId = "INC-20431", Note = "Neue Mitarbeitende, Key zum ersten Arbeitstag", DueDate = DateOnly.FromDateTime(now.AddDays(4).UtcDateTime),
+                    CreatedAt = now.AddDays(-2), CreatedByName = "api:Ticketsystem",
+                };
+                foreach (var (person, n) in g.Users.Where(u => !g.Fido2.ContainsKey(u.Id) && u.AccountEnabled && u.Id != lostOwner.Id).Take(3).Select((u, i) => (u, i)))
+                    request.Items.Add(new RegistrationBatchItem
                     {
-                        TenantId = tenant.Id, EntraUserId = person.Id, UserPrincipalName = person.UserPrincipalName, UserDisplayName = person.DisplayName,
-                        Department = person.Department, TicketId = "INC-" + ticket, Note = "Neue Mitarbeiterin/neuer Mitarbeiter, Key zum ersten Arbeitstag",
-                        Source = "API: Ticketsystem (Demo)", DueDate = DateOnly.FromDateTime(now.AddDays(3 + ticket % 5).UtcDateTime), CreatedAt = now.AddDays(-2),
-                        CreatedByName = "Ticketsystem",
+                        BatchId = request.Id, Position = n, EntraUserId = person.Id, UserPrincipalName = person.UserPrincipalName, UserDisplayName = person.DisplayName,
+                        Department = person.Department,
                     });
-                }
+                db.Batches.Add(request);
             }
         }
 

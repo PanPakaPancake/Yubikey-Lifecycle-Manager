@@ -15,7 +15,7 @@ export interface ReminderItem {
   keyId?: string | null; serialNumber?: number | null; model?: string | null; keyStatus?: KeyStatus | null; usage?: KeyUsage | null;
   entraUserId?: string | null; userPrincipalName?: string | null; userDisplayName?: string | null;
   since?: string | null; detail: string; firstSeenAt?: string | null;
-  dismissed: boolean; dismissedByName?: string | null; dismissedAt?: string | null; dismissNote?: string | null; todoId?: string | null;
+  dismissed: boolean; dismissedByName?: string | null; dismissedAt?: string | null; dismissNote?: string | null; batchId?: string | null;
 }
 export interface ReminderTenant { tenantId: string; tenantName: string; unusedKeys: boolean; unusedKeyDays: number; noSpareKey: boolean; leavers: boolean; retiredWithPasskey: boolean; createTodos: boolean }
 export interface ReminderOverview { tenants: ReminderTenant[]; counts: { kind: ReminderKind; count: number }[]; items: ReminderItem[]; keysWithoutUsageDate: number }
@@ -146,7 +146,7 @@ function ReminderSection({ k, items, allTenants, editable, note, onDismiss, onRe
                   <td className="small">{i.since ? fmtDate(i.since) : '–'}</td>
                   <td>
                     {i.detail}
-                    {i.todoId && <div className="small"><Link to="/todos">{tr("ToDo angelegt")}</Link></div>}
+                    {i.batchId && <div className="small"><Link to={'/batches/' + i.batchId}>{tr("In Stapel eingetragen")}</Link></div>}
                     {i.dismissed && <div className="small muted">{(i.dismissNote ? tr("Ausgeblendet von {name} am {date}: {note}", { name: i.dismissedByName ?? '–', date: fmtDate(i.dismissedAt), note: i.dismissNote }) : tr("Ausgeblendet von {name} am {date}", { name: i.dismissedByName ?? '–', date: fmtDate(i.dismissedAt) }))}</div>}
                   </td>
                   {allTenants && <td>{i.tenantName}</td>}
