@@ -99,24 +99,97 @@ public sealed class KeyService(YlmDbContext db, IGraphClientFactory graphFactory
     /// Nacherfassen (planning 5.1): ein selbst registrierter Key (aus dem Entra-Sync, ohne Seriennummer) wird eingesteckt,
     /// der Agent liest Seriennummer und Firmware aus und der Eintrag wird ergänzt. Gibt es die Seriennummer schon
     /// (z. B. im Lager), werden die Registrierungen in diesen Eintrag übernommen.
+    /// Ein von Hand nacherfasster Key lässt sich so nachträglich bestätigen: die Seriennummer muss passen,
+    /// Firmware und Modell kommen dann vom Key.
     /// </summary>
     public async Task<YubiKey> IdentifyAsync(YubiKey placeholder, Contracts.KeyInfo info, string? custodian, bool ignoreModelMismatch, AuditActor actor, string agentName, CancellationToken ct = default)
     {
-        if (placeholder.SerialNumber is not null) throw ApiException.Conflict("already_identified", L.T("Der Key hat schon eine Seriennummer."));
+        if (placeholder.SerialNumber is not null && !placeholder.IdentifiedManually) throw ApiException.Conflict("already_identified", L.T("Der Key hat schon eine Seriennummer."));
         if (placeholder.TenantId is null) throw ApiException.Conflict("partner_stock", L.T("Nacherfassen gibt es nur für Keys eines Tenants."));
         if (info.SerialNumber is not { } serial) throw ApiException.Conflict("no_serial", L.T("Die Seriennummer des Keys ist nicht lesbar."));
         if (!ignoreModelMismatch && placeholder.AaGuid is { } expected && info.AaGuid is { } actual && expected != actual)
             throw ApiException.Conflict("model_mismatch",
                 L.F($"Der eingesteckte Key ({info.Model ?? "unbekanntes Modell"}) ist ein anderes Modell als der Passkey in Entra ({placeholder.Model ?? expected.ToString()}). Wahrscheinlich ist es der falsche Key."));
+
+        if (placeholder.SerialNumber is { } known)
+        {
+            // Bestätigen eines von Hand nacherfassten Keys.
+            if (known != serial)
+                throw ApiException.Conflict("serial_mismatch",
+                    L.F($"Der eingesteckte Key hat die Seriennummer {serial}, von Hand eingetragen wurde {known}. Bitte den richtigen Key einstecken oder die Eingabe prüfen."));
+            var before = new { placeholder.FirmwareVersion, placeholder.Model };
+            ApplyDetails(placeholder, Details(info, serial));
+            placeholder.UpdatedAt = DateTimeOffset.UtcNow;
+            audit.Add(actor, AuditActions.KeyIdentified, placeholder.TenantId, placeholder.Id, serial.ToString(), new
+            {
+                info.Model, info.FirmwareVersion, agent = agentName, confirmed = true, manualBefore = before,
+            });
+            await db.SaveChangesAsync(ct);
+            return placeholder;
+        }
+
+        return await CompleteIdentifyAsync(placeholder, Details(info, serial), custodian, actor, agentName, ct);
+    }
+
+    /// <summary>
+    /// Manuelles Nacherfassen: Seriennummer, Firmware und Modell werden von Hand eingetragen, ohne Agent und ohne den Key am PC.
+    /// Der Eintrag wird als „manuell erfasst“ gekennzeichnet (Firmware unbestätigt), bis ihn jemand per Agent bestätigt.
+    /// </summary>
+    public async Task<YubiKey> IdentifyManuallyAsync(YubiKey placeholder, int serial, string? firmware, string? model, string? custodian, AuditActor actor, CancellationToken ct = default)
+    {
+        if (placeholder.SerialNumber is not null) throw ApiException.Conflict("already_identified", L.T("Der Key hat schon eine Seriennummer."));
+        if (placeholder.TenantId is null) throw ApiException.Conflict("partner_stock", L.T("Nacherfassen gibt es nur für Keys eines Tenants."));
+        if (serial is < MinSerial or > MaxSerial)
+            throw ApiException.BadRequest("invalid_serial", L.T("Die Seriennummer muss eine Zahl mit bis zu 8 Stellen sein (aufgedruckt auf dem Key oder in Yubico Authenticator)."));
+        if (!FirmwareVersion.TryParse(firmware, out var fw) || fw.Major is < 1 or > 9)
+            throw ApiException.BadRequest("invalid_firmware", L.T("Die Firmware bitte im Format 5.7.1 angeben (Hauptversion.Unterversion.Patch)."));
+        model = string.IsNullOrWhiteSpace(model) ? null : model.Trim();
+        if (model is { Length: > 80 }) throw ApiException.BadRequest("invalid_model", L.T("Die Modellbezeichnung ist zu lang (höchstens 80 Zeichen)."));
+        var details = new IdentifyDetails(serial, fw.ToString(), model ?? placeholder.Model, null, placeholder.AaGuid,
+            model is null ? placeholder.IsFips : model.Contains("FIPS", StringComparison.OrdinalIgnoreCase), Manual: true);
+        return await CompleteIdentifyAsync(placeholder, details, custodian, actor, null, ct);
+    }
+
+    /// <summary>Kleinste und größte plausible YubiKey-Seriennummer (bis zu 8 Stellen).</summary>
+    public const int MinSerial = 1, MaxSerial = 99_999_999;
+
+    private sealed record IdentifyDetails(int Serial, string FirmwareVersion, string? Model, string? FormFactor, Guid? AaGuid, bool IsFips, bool Manual);
+
+    private static IdentifyDetails Details(Contracts.KeyInfo info, int serial) =>
+        new(serial, info.FirmwareVersion, info.Model, info.FormFactor, info.AaGuid, info.IsFips, Manual: false);
+
+    private static void ApplyDetails(YubiKey target, IdentifyDetails d)
+    {
+        target.SerialNumber = d.Serial;
+        target.FirmwareVersion = d.FirmwareVersion;
+        target.Model = d.Model ?? target.Model;
+        target.FormFactor = d.FormFactor ?? (d.Manual ? target.FormFactor : null);
+        target.AaGuid = d.AaGuid ?? target.AaGuid;
+        target.IsFips = d.IsFips;
+        target.IdentifiedManually = d.Manual;
+    }
+
+    private async Task<YubiKey> CompleteIdentifyAsync(YubiKey placeholder, IdentifyDetails details, string? custodian, AuditActor actor, string? agentName, CancellationToken ct)
+    {
+        var serial = details.Serial;
         var active = placeholder.Registrations.Where(r => r.RemovedAt == null).ToList();
         var target = await FindBySerialAsync(serial, ct);
         if (target is not null && target.Id == placeholder.Id) target = null;
+        var keepTargetDetails = false;
         if (target is not null)
         {
             if (target.TenantId is { } other && other != placeholder.TenantId)
                 throw ApiException.Conflict("other_tenant", L.F($"Key {serial} ist im Inventar des Tenants „{target.Tenant?.DisplayName}“ erfasst."));
             if (target.Status == KeyStatus.Locked)
                 throw ApiException.Conflict("locked", L.F($"Key {serial} ist im Inventar als gesperrt erfasst. Bitte zuerst prüfen, ob er wieder genutzt werden darf."));
+            if (details.Manual && target.FirmwareVersion is { } known)
+            {
+                // Vorhandene Angaben (z. B. per Wareneingang ausgelesen) haben Vorrang vor der Handeingabe; sie müssen aber zusammenpassen.
+                if (!FirmwareVersion.TryParse(known, out var knownFw) || knownFw.ToString() != details.FirmwareVersion)
+                    throw ApiException.Conflict("details_mismatch",
+                        L.F($"Key {serial} ist im Inventar schon mit Firmware {known} erfasst, eingetragen wurde {details.FirmwareVersion}. Bitte Seriennummer und Firmware prüfen."));
+                keepTargetDetails = true;
+            }
             var others = target.Registrations.Where(r => r.RemovedAt == null && active.All(a => a.EntraUserId != r.EntraUserId)).ToList();
             if (others.Count > 0 && target.Usage == KeyUsage.Personal)
             {
@@ -139,18 +212,14 @@ public sealed class KeyService(YlmDbContext db, IGraphClientFactory graphFactory
         }
         else target = placeholder;
 
-        target.SerialNumber = serial;
-        target.FirmwareVersion = info.FirmwareVersion;
-        target.Model = info.Model ?? target.Model;
-        target.FormFactor = info.FormFactor;
-        target.AaGuid = info.AaGuid ?? target.AaGuid;
-        target.IsFips = info.IsFips;
+        if (!keepTargetDetails) ApplyDetails(target, details);
         target.IdentifiedAt = DateTimeOffset.UtcNow;
         if (active.Count > 0 && target.Status != KeyStatus.Active) SetStatus(target, KeyStatus.Active);
         target.UpdatedAt = DateTimeOffset.UtcNow;
         audit.Add(actor, AuditActions.KeyIdentified, target.TenantId, target.Id, serial.ToString(), new
         {
-            info.Model, info.FirmwareVersion, agent = agentName, mergedFrom = target.Id != placeholder.Id ? placeholder.Id : (Guid?)null,
+            details.Model, details.FirmwareVersion, agent = agentName, manual = details.Manual,
+            mergedFrom = target.Id != placeholder.Id ? placeholder.Id : (Guid?)null,
             accounts = active.Select(r => r.UserPrincipalName),
         });
         await db.SaveChangesAsync(ct);

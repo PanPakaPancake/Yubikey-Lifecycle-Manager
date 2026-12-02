@@ -113,7 +113,7 @@ export interface YubiKey {
   aaGuid?: string; isFips: boolean; status: KeyStatus; statusLabel: string; lockReason?: string; statusNote?: string; source: string;
   needsDetails: boolean; tags: string[]; customFields: Record<string, string | null>; notes?: string; profileId?: string;
   pinChangeForced?: boolean; createdAt: string; updatedAt: string; statusChangedAt: string; advisories: Advisory[];
-  usage: KeyUsage; custodian?: string | null; identifiedAt?: string | null;
+  usage: KeyUsage; custodian?: string | null; identifiedAt?: string | null; identifiedManually?: boolean;
   nextStates: KeyStatus[]; registrations: Registration[];
 }
 

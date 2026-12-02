@@ -8,6 +8,9 @@ Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:
 -->
 
 ## 0.14.3 · 2026-12-01
+- Neu: Nacherfassen geht jetzt auch von Hand, ohne Agent und ohne den Key am PC (Nacherfassen → „Manuell eintragen“). Seriennummer und Firmware kommen z. B. aus Yubico Authenticator beim Nutzer, das Modell ist mit dem Wert aus Entra vorbelegt. Der Weg per Agent bleibt der empfohlene.
+- Neu: Von Hand nacherfasste Keys tragen im Inventar und in der Key-Ansicht den Hinweis „manuell erfasst“, weil die Angaben nicht vom Key bestätigt sind. Sicherheitshinweise richten sich nach der eingetragenen Firmware. Über „Per Agent bestätigen“ lässt sich der Key später einstecken; die ausgelesenen Werte ersetzen dann die Handeingabe.
+- Sicherheit: Die Handeingabe wird geprüft: Seriennummer mit höchstens 8 Stellen, Firmware im Format 5.7.1, eine Seriennummer gibt es nur einmal (auch tenantübergreifend). Liegt der Key schon im Lager, muss die Firmware zu den dort ausgelesenen Angaben passen. Jede manuelle Erfassung steht im Audit-Log (`key.identified` mit `manual: true`).
 - Verbessert: Im Kundenmenü stehen „Sicherheitshinweise“ und „Erinnerungen“ jetzt ganz unten, nach dem Audit-Log.
 
 ## 0.14.2 · 2026-12-01
