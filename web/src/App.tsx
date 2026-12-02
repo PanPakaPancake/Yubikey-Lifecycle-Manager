@@ -132,14 +132,14 @@ function Shell({ me, can, logout }: { me: Me; can: (p: string) => boolean | unde
           <div className="section customer"><span className="context-dot" />{tr("Kunde")}</div>
           <div className="section-sub" title={tenant?.displayName}>{tenant ? tenant.displayName : tr("Alle Tenants")}</div>
           {item('/', 'home', tr("Übersicht"), true)}
-          {item('/keys', 'key', tr("Inventar"))}
           {can('ReadReports') && item('/rollout', 'target', tr("Rollout Übersicht"))}
+          {item('/keys', 'key', tr("Inventar"))}
           {can('RegisterKeys') && <NavLink to="/register" className={() => (isRegisterPath(location.pathname) ? 'active' : '')}><Icon name="keyPlus" /><span className="nav-label">{tr("Registrieren")}</span></NavLink>}
           {fourEyes && item('/approvals', 'shield', tr("Freigaben"))}
-          {tenant && item('/tenant', 'building', tr("Tenant-Einstellungen"))}
-          {can('ReadAudit') && item('/audit', 'scroll', tr("Audit-Log"))}
-          {item('/sicherheitshinweise', 'shield', tr("Sicherheitshinweise"))}
           {reminders && item('/erinnerungen', 'bell', tr("Erinnerungen"))}
+          {tenant && item('/tenant', 'building', tr("Tenant-Einstellungen"))}
+          {item('/sicherheitshinweise', 'shield', tr("Sicherheitshinweise"))}
+          {can('ReadAudit') && item('/audit', 'scroll', tr("Audit-Log"))}
           </div>
 
           <div className="nav-group nav-group-partner" tabIndex={-1}>
