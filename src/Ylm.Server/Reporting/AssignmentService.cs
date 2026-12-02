@@ -28,7 +28,12 @@ public sealed record AssignmentKey(
     bool? PinChangeForced,
     IReadOnlyList<string> Advisories,
     bool FidoAdvisory,
-    IReadOnlyList<string> Issues);
+    IReadOnlyList<string> Issues)
+{
+    public IReadOnlyList<string> Tags { get; init; } = [];
+    /// <summary>Werte der Zusatzfelder mit „Als Tag zeigen“, z. B. Herkunft: LOG-IN.</summary>
+    public IReadOnlyList<FieldTag> FieldTags { get; init; } = [];
+}
 
 public sealed record AssignmentSummary(int Keys, int People, int Personal, int Shared, int Breakglass, int PeopleWithSeveralKeys, int WithoutSerial, int WithAdvisory, int WithIssues);
 
@@ -48,7 +53,8 @@ public sealed class AssignmentService(YlmDbContext db)
                 && (k.Status == KeyStatus.Active || k.Registrations.Any(r => r.RemovedAt == null)))
             .ToListAsync(ct);
 
-        var all = keys.Select(Map).ToList();
+        var specs = await Inventory.KeyService.FieldSpecsForAsync(db, keys.Select(k => k.TenantId), ct);
+        var all = keys.Select(k => Map(k) with { Tags = k.Tags, FieldTags = FieldTags.For(specs[k.TenantId!.Value], k.CustomFields) }).ToList();
         var filtered = Apply(all, filter)
             .OrderBy(k => k.TenantName, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(k => k.Holder ?? "￿", StringComparer.CurrentCultureIgnoreCase)
@@ -99,7 +105,8 @@ public sealed class AssignmentService(YlmDbContext db)
     {
         bool Has(string? s) => s is not null && s.Contains(term, StringComparison.CurrentCultureIgnoreCase);
         return Has(k.SerialNumber?.ToString()) || Has(k.Holder) || Has(k.Custodian) || Has(k.Model) || Has(k.TenantName)
-            || k.Accounts.Any(a => Has(a.UserPrincipalName) || Has(a.UserDisplayName));
+            || k.Accounts.Any(a => Has(a.UserPrincipalName) || Has(a.UserDisplayName))
+            || k.Tags.Any(Has) || k.FieldTags.Any(f => Has(f.Value));
     }
 
     private static AssignmentSummary Summarize(IReadOnlyList<AssignmentKey> keys)

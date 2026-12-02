@@ -289,8 +289,10 @@ public sealed class CustomFieldDefinition
     public bool Required { get; set; }
     public List<string> Options { get; set; } = [];
     public int SortOrder { get; set; }
+    /// <summary>Value appears as a chip next to the tags in the inventory and can be filtered like a tag.</summary>
+    public bool ShowAsTag { get; set; } = true;
 
-    public CustomFieldSpec ToSpec() => new(Key, Label, Type, Required, Options);
+    public CustomFieldSpec ToSpec() => new(Key, Label, Type, Required, Options, ShowAsTag);
 
     public CustomFieldDef ToDef() => new(Id, ToSpec(), SortOrder);
 }
@@ -304,8 +306,9 @@ public sealed class CustomFieldOverride
     public string? Label { get; set; }
     public bool? Required { get; set; }
     public List<string>? Options { get; set; }
+    public bool? ShowAsTag { get; set; }
 
-    public CustomFieldOverrideSpec ToSpec() => new(Disabled, Label, Required, Options);
+    public CustomFieldOverrideSpec ToSpec() => new(Disabled, Label, Required, Options, ShowAsTag);
 }
 
 /// <summary>Group level: members of an Entra group get a specific registration profile suggested.</summary>

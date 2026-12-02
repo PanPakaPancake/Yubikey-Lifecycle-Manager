@@ -153,6 +153,11 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .status-Retired { color: var(--muted); }
 .tone-warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .tag { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); font-size: .78rem; margin: 0 4px 4px 0; }
+/* Zusatzfeld als Tag: Bezeichnung gedämpft vor dem Wert, leicht in der Akzentfarbe abgesetzt. */
+.tag.field-tag { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+.tag.field-tag .field-tag-label { color: var(--muted); }
+button.tag { cursor: pointer; font: inherit; font-size: .78rem; color: inherit; }
+button.tag:hover { border-color: var(--accent); }
 
 .alert { padding: 10px 14px; border-radius: 8px; margin: 8px 0 14px; border: 1px solid transparent; }
 .alert.info { background: var(--accent-soft); color: var(--ink); border-color: color-mix(in srgb, var(--accent) 25%, transparent); }

@@ -283,13 +283,14 @@ export function FieldExplanation() {
         <dt>{tr("Typ")}</dt><dd>{tr("Text, Zahl, Datum (JJJJ-MM-TT), Auswahl aus festen Optionen oder Ja/Nein. Die Eingabe wird beim Speichern geprüft.")}</dd>
         <dt>{tr("Optionen")}</dt><dd>{tr("Nur bei Typ „Auswahl“: die erlaubten Werte, mit Komma getrennt.")}</dd>
         <dt>{tr("Pflicht")}</dt><dd>{tr("Das Feld muss bei jedem Key ausgefüllt werden, auch beim Lagerzugang und beim CSV-Import.")}</dd>
+        <dt>{tr("Als Tag zeigen")}</dt><dd>{tr("Der Wert erscheint im Inventar neben den Tags, z. B. „Herkunft: LOG-IN“, und lässt sich über das Tag-Auswahlfeld filtern. Ja/Nein-Felder erscheinen nur bei „Ja“, mit der Bezeichnung als Tag.")}</dd>
         <dt>{tr("Herkunft")}</dt><dd>{tr("„Global“ wird auf Plattformebene angelegt und an alle Tenants vererbt. Ein Tenant kann ein globales Feld für sich verändern (Bezeichnung, Pflicht, Optionen) oder deaktivieren. „Lokal“ gibt es nur in diesem Tenant.")}</dd>
       </dl>
     </details>
   );
 }
 
-type OverrideDraft = { disabled: boolean; label: string; required: boolean; options: string[] };
+type OverrideDraft = { disabled: boolean; label: string; required: boolean; options: string[]; showAsTag: boolean };
 
 function FieldsCard({ tenantId, editable }: { tenantId: string; editable: boolean }) {
   const { data, reload } = useApi<ResolvedField[]>(`/api/tenants/${tenantId}/fields/config`, [tenantId]);
@@ -299,21 +300,21 @@ function FieldsCard({ tenantId, editable }: { tenantId: string; editable: boolea
 
   const globals = (data ?? []).filter((f) => f.origin === 'Global');
   const localList = local ?? (data ?? []).filter((f) => f.origin === 'Tenant');
-  const ov = (f: ResolvedField): OverrideDraft => overrides?.[f.id] ?? { disabled: f.state === 'Disabled', label: f.label, required: f.required, options: f.options };
+  const ov = (f: ResolvedField): OverrideDraft => overrides?.[f.id] ?? { disabled: f.state === 'Disabled', label: f.label, required: f.required, options: f.options, showAsTag: f.showAsTag ?? true };
   const setOv = (f: ResolvedField, patch: Partial<OverrideDraft>) => setOverrides({ ...(overrides ?? {}), [f.id]: { ...ov(f), ...patch } });
   const stateOf = (f: ResolvedField): ResolvedField['state'] => {
     const o = ov(f);
     const base = f.inherited!;
     if (o.disabled) return 'Disabled';
-    return o.label.trim() === base.label && o.required === base.required && o.options.join('|') === base.options.join('|') ? 'Inherited' : 'Modified';
+    return o.label.trim() === base.label && o.required === base.required && o.showAsTag === (base.showAsTag ?? true) && o.options.join('|') === base.options.join('|') ? 'Inherited' : 'Modified';
   };
-  const reset = (f: ResolvedField) => setOv(f, { disabled: false, label: f.inherited!.label, required: f.inherited!.required, options: f.inherited!.options });
+  const reset = (f: ResolvedField) => setOv(f, { disabled: false, label: f.inherited!.label, required: f.inherited!.required, options: f.inherited!.options, showAsTag: f.inherited!.showAsTag ?? true });
   const dirty = local !== null || overrides !== null;
   const updateLocal = (i: number, patch: Partial<CustomField>) => setLocal(localList.map((f, j) => (j === i ? { ...f, ...patch } : f)));
 
   const save = () => run(async () => {
     await api.put(`/api/tenants/${tenantId}/fields`, {
-      local: localList.map((f) => ({ key: f.key, label: f.label, type: f.type, required: f.required, options: f.type === 'Select' ? f.options : [] })),
+      local: localList.map((f) => ({ key: f.key, label: f.label, type: f.type, required: f.required, options: f.type === 'Select' ? f.options : [], showAsTag: f.showAsTag ?? true })),
       overrides: globals.map((f) => ({ fieldId: f.id, ...ov(f), options: f.type === 'Select' ? ov(f).options : null })),
     });
     await reload();
@@ -322,7 +323,7 @@ function FieldsCard({ tenantId, editable }: { tenantId: string; editable: boolea
   });
 
   return (
-    <Card title={tr("Zusatzfelder für Keys")} className="mt" actions={editable && <button onClick={() => setLocal([...localList, { key: '', label: '', type: 'Text', required: false, options: [] }])}>{tr("Lokales Feld hinzufügen")}</button>}>
+    <Card title={tr("Zusatzfelder für Keys")} className="mt" actions={editable && <button onClick={() => setLocal([...localList, { key: '', label: '', type: 'Text', required: false, options: [], showAsTag: true }])}>{tr("Lokales Feld hinzufügen")}</button>}>
       <div className="hierarchy" aria-label={tr("Vererbung")}>
         <span className="level">{tr("Plattform (global)")}</span><span aria-hidden>→</span><span className="level current">{tr("Tenant")}</span>
         <span className="muted">{tr("Globale Felder pflegen Sie unter")} <Link to="/platform#fields">{tr("Plattform")}</Link>.</span>
@@ -332,7 +333,7 @@ function FieldsCard({ tenantId, editable }: { tenantId: string; editable: boolea
       {globals.length === 0 && localList.length === 0 && <p className="muted">{tr("Keine Zusatzfelder.")}</p>}
       {(globals.length > 0 || localList.length > 0) && (
         <div style={{ overflowX: 'auto' }}><table>
-          <thead><tr><th>{tr("Bezeichnung und Herkunft")}</th><th>{tr("Schlüssel")}</th><th>{tr("Typ")}</th><th>{tr("Optionen")}</th><th>{tr("Pflicht")}</th><th /></tr></thead>
+          <thead><tr><th>{tr("Bezeichnung und Herkunft")}</th><th>{tr("Schlüssel")}</th><th>{tr("Typ")}</th><th>{tr("Optionen")}</th><th>{tr("Pflicht")}</th><th title={tr("Wert erscheint im Inventar wie ein Tag, z. B. „Herkunft: LOG-IN“, und lässt sich filtern.")}>{tr("Als Tag")}</th><th /></tr></thead>
           <tbody>
             {globals.map((f) => {
               const o = ov(f);
@@ -348,6 +349,7 @@ function FieldsCard({ tenantId, editable }: { tenantId: string; editable: boolea
                   <td>{fieldTypes[f.type]}</td>
                   <td>{f.type === 'Select' && <ListInput value={o.options} disabled={!editable || o.disabled} placeholder={tr("A, B, C")} onChange={(options) => setOv(f, { options })} />}</td>
                   <td><input type="checkbox" checked={o.required} disabled={!editable || o.disabled} onChange={(e) => setOv(f, { required: e.target.checked })} /></td>
+                  <td><input type="checkbox" aria-label={tr("Als Tag zeigen")} checked={o.showAsTag} disabled={!editable || o.disabled} onChange={(e) => setOv(f, { showAsTag: e.target.checked })} /></td>
                   <td>
                     {editable && (
                       <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
@@ -373,6 +375,7 @@ function FieldsCard({ tenantId, editable }: { tenantId: string; editable: boolea
                 </td>
                 <td>{f.type === 'Select' && <ListInput value={f.options} disabled={!editable} placeholder={tr("A, B, C")} onChange={(options) => updateLocal(i, { options })} />}</td>
                 <td><input type="checkbox" checked={f.required} disabled={!editable} onChange={(e) => updateLocal(i, { required: e.target.checked })} /></td>
+                <td><input type="checkbox" aria-label={tr("Als Tag zeigen")} checked={f.showAsTag ?? true} disabled={!editable} onChange={(e) => updateLocal(i, { showAsTag: e.target.checked })} /></td>
                 <td>{editable && <button className="link" onClick={() => setLocal(localList.filter((_, j) => j !== i))}>{tr("Entfernen")}</button>}</td>
               </tr>
             ))}

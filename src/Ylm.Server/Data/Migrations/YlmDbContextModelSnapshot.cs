@@ -249,6 +249,9 @@ namespace Ylm.Server.Data.Migrations
                     b.Property<bool>("Required")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("ShowAsTag")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
 
@@ -286,6 +289,9 @@ namespace Ylm.Server.Data.Migrations
                         .HasColumnType("text[]");
 
                     b.Property<bool?>("Required")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("ShowAsTag")
                         .HasColumnType("boolean");
 
                     b.HasKey("TenantId", "FieldId");

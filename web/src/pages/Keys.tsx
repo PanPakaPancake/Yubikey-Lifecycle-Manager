@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { api, fmtDate, statusLabels, usageLabels, type AgentInfo, type CustomField, type KeyStatus, type YubiKey } from '../api';
+import { api, fmtDate, statusLabels, usageLabels, type AgentInfo, type CustomField, type FieldTag, type FieldTagOption, type KeyStatus, type YubiKey } from '../api';
 import { useCan } from '../auth';
 import { Badge, download, Empty, ErrorBox, Field, formatSort, Info, LiveSearchInput, MenuButton, Modal, PageHeader, parseSort, SortTh, Spinner, StatusBadge, useAction, useApi, type SortState } from '../ui';
 import { useTenant } from '../tenant';
@@ -35,6 +35,8 @@ export default function KeysPage({ partner }: { partner?: boolean }) {
   const status = params.get('status') ?? '';
   const q = params.get('q') ?? '';
   const tag = params.get('tag') ?? '';
+  // Zusatzfeld als Tag, Form „schlüssel=Wert“.
+  const field = params.get('field') ?? '';
   const needsDetails = params.get('needsDetails') === '1';
   const advisory = params.get('advisory') ?? '';
   const page = Number(params.get('page') ?? '1');
@@ -58,6 +60,7 @@ export default function KeysPage({ partner }: { partner?: boolean }) {
   if (status) qs.set('status', status);
   if (q) qs.set('q', q);
   if (tag) qs.set('tag', tag);
+  if (field) qs.set('field', field);
   if (needsDetails) qs.set('needsDetails', 'true');
   if (advisory) qs.set('advisory', advisory);
   if (params.get('sort')) qs.set('sort', params.get('sort')!);
@@ -71,6 +74,16 @@ export default function KeysPage({ partner }: { partner?: boolean }) {
   const issues = params.get('issues') === '1';
   const { data: catalog } = useApi<{ id: string; title: string }[]>('/api/advisories/catalog');
   const { data: tags } = useApi<string[]>('/api/tags' + (tenantId ? '?tenantId=' + tenantId : ''), [tenantId]);
+  const { data: fieldTags } = useApi<FieldTagOption[]>('/api/field-tags' + (partner ? '?partner=true' : tenantId ? '?tenantId=' + tenantId : ''), [tenantId, partner]);
+  // Ein Auswahlfeld für Tags und Zusatzfelder: „t:Tag“ oder „f:schlüssel=Wert“.
+  const tagFilter = tag ? 't:' + tag : field ? 'f:' + field : '';
+  const setTagFilter = (v: string) => {
+    const next = new URLSearchParams(params);
+    next.delete('tag'); next.delete('field'); next.delete('page');
+    if (v.startsWith('t:')) next.set('tag', v.slice(2));
+    else if (v.startsWith('f:')) next.set('field', v.slice(2));
+    setParams(next);
+  };
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   useEffect(() => { setSelected(new Set()); }, [qs.toString()]);
   const selectedKeys = data?.items.filter((k) => selected.has(k.id)) ?? [];
@@ -115,9 +128,17 @@ export default function KeysPage({ partner }: { partner?: boolean }) {
           <option value="">{tr("Alle Status")}</option>
           {(Object.keys(statusLabels) as KeyStatus[]).map((s) => <option key={s} value={s}>{statusLabels[s]}</option>)}
         </select>
-        <select value={tag} onChange={(e) => set('tag', e.target.value)} aria-label={tr("Tag")}>
+        <select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} aria-label={tr("Tag")} className={tagFilter ? 'filter-on' : undefined}>
           <option value="">{tr("Alle Tags")}</option>
-          {tags?.map((t) => <option key={t} value={t}>{t}</option>)}
+          {fieldTags && fieldTags.length > 0 && tags && tags.length > 0 && <optgroup label={tr("Tags")}>{tags.map((t) => <option key={t} value={'t:' + t}>{t}</option>)}</optgroup>}
+          {!(fieldTags && fieldTags.length > 0) && tags?.map((t) => <option key={t} value={'t:' + t}>{t}</option>)}
+          {fieldTags?.map((f) => (
+            <optgroup key={f.key} label={f.label}>
+              {f.values.map((v) => <option key={v} value={`f:${f.key}=${v}`}>{fieldTagText({ ...f, value: v })}</option>)}
+            </optgroup>
+          ))}
+          {/* Filter aus einer Adresse, deren Wert gerade nicht im Angebot ist, trotzdem anzeigen. */}
+          {field && fieldTags && !fieldTags.some((f) => f.values.some((v) => `${f.key}=${v}` === field)) && <option value={'f:' + field}>{field}</option>}
         </select>
         <select value={advisory} onChange={(e) => set('advisory', e.target.value)} aria-label={tr("Sicherheitshinweis")} className={advisory ? 'filter-on' : undefined}>
           <option value="">{tr("Alle Sicherheitsstände")}</option>
@@ -139,7 +160,7 @@ export default function KeysPage({ partner }: { partner?: boolean }) {
           <button className="link" style={{ marginLeft: 8 }} onClick={() => setBulkResult(undefined)}>{tr("Ausblenden")}</button>
         </Info>
       )}
-      {data && data.items.length === 0 && <Empty>{q || status || tag || needsDetails || advisory ? <>{tr("Keine Keys passen zu diesen Filtern.")} <button className="link" onClick={() => setParams(new URLSearchParams())}>{tr("Filter zurücksetzen")}</button></> : canIntake ? <>{tr("Noch keine Keys. Erfassen Sie Keys per")} <button className="link" onClick={() => setModal('intake')}>{tr("Wareneingang")}</button> {tr("oder")} <button className="link" onClick={() => setModal('import')}>{tr("CSV-Import")}</button>.</> : tr("Noch keine Keys.")}</Empty>}
+      {data && data.items.length === 0 && <Empty>{q || status || tag || field || needsDetails || advisory ? <>{tr("Keine Keys passen zu diesen Filtern.")} <button className="link" onClick={() => setParams(new URLSearchParams())}>{tr("Filter zurücksetzen")}</button></> : canIntake ? <>{tr("Noch keine Keys. Erfassen Sie Keys per")} <button className="link" onClick={() => setModal('intake')}>{tr("Wareneingang")}</button> {tr("oder")} <button className="link" onClick={() => setModal('import')}>{tr("CSV-Import")}</button>.</> : tr("Noch keine Keys.")}</Empty>}
       {data && data.items.length > 0 && (
         <div className="card table-wrap" style={{ padding: 0 }}>
           <table>
@@ -166,7 +187,7 @@ export default function KeysPage({ partner }: { partner?: boolean }) {
                     <td>{k.usage !== 'Personal' && <div><Badge tone={k.usage === 'Breakglass' ? 'error' : 'info'}>{usageLabels[k.usage]}</Badge> <span className="small muted">{k.custodian ? tr("bei {custodian}", { custodian: k.custodian }) : tr("Verwahrer fehlt")}</span></div>}
                       {reg.length === 0 ? (k.usage === 'Personal' ? '–' : null) : reg.map((r) => <div key={r.id}>{r.userDisplayName ?? r.userPrincipalName}<div className="small muted">{r.userPrincipalName}</div></div>)}</td>
                     {!partner && <td>{k.inPartnerStock ? <Badge tone="warn">{tr("Partnerlager")}</Badge> : k.tenantName}</td>}
-                    <td>{k.tags.map((t) => <span className="tag" key={t}>{t}</span>)}</td>
+                    <td><TagChips tags={k.tags} fieldTags={k.fieldTags} onTag={(t) => setTagFilter('t:' + t)} onFieldTag={(f) => setTagFilter(`f:${f.key}=${f.value}`)} /></td>
                     <td className="small muted">{fmtDate(k.updatedAt)}</td>
                   </tr>
                 );
@@ -189,6 +210,32 @@ export default function KeysPage({ partner }: { partner?: boolean }) {
       {modal === 'intake' && <IntakeModal defaultTarget={partner ? 'partner' : tenantId} onClose={() => setModal(null)} onDone={reload} />}
     </>
   );
+}
+
+/** Text eines Zusatzfeld-Tags: Ja/Nein-Felder nur mit Bezeichnung, sonst „Bezeichnung: Wert“. */
+export function fieldTagText(f: FieldTag) {
+  if (f.type === 'Boolean') return f.label;
+  return `${f.label}: ${f.type === 'Date' ? fmtDate(f.value, false) : f.value}`;
+}
+
+/**
+ * Tags und Zusatzfelder mit „Als Tag zeigen“ als Chips. Mit onTag/onFieldTag sind die Chips Knöpfe,
+ * die die Liste nach diesem Wert filtern.
+ */
+export function TagChips({ tags, fieldTags, onTag, onFieldTag }: {
+  tags: string[]; fieldTags?: FieldTag[]; onTag?: (t: string) => void; onFieldTag?: (f: FieldTag) => void;
+}) {
+  return <>
+    {tags.map((t) => onTag
+      ? <button type="button" className="tag" key={'t' + t} onClick={() => onTag(t)} title={tr("Nach diesem Tag filtern")}>{t}</button>
+      : <span className="tag" key={'t' + t}>{t}</span>)}
+    {fieldTags?.map((f) => {
+      const content = f.type === 'Boolean' ? f.label : <><span className="field-tag-label">{f.label}:</span> {f.type === 'Date' ? fmtDate(f.value, false) : f.value}</>;
+      return onFieldTag
+        ? <button type="button" className="tag field-tag" key={'f' + f.key} onClick={() => onFieldTag(f)} title={tr("Nach diesem Wert filtern")}>{content}</button>
+        : <span className="tag field-tag" key={'f' + f.key}>{content}</span>;
+    })}
+  </>;
 }
 
 /** Ziel des Wareneingangs: Tenant-ID oder 'partner' (Partnerlager). */

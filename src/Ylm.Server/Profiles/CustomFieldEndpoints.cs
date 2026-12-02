@@ -15,15 +15,15 @@ namespace Ylm.Server.Profiles;
 /// </summary>
 public static class CustomFieldEndpoints
 {
-    public sealed record FieldRequest(string Key, string Label, CustomFieldType Type, bool Required, List<string>? Options);
-    public sealed record OverrideRequest(Guid FieldId, bool Disabled, string? Label, bool? Required, List<string>? Options);
+    public sealed record FieldRequest(string Key, string Label, CustomFieldType Type, bool Required, List<string>? Options, bool ShowAsTag = true);
+    public sealed record OverrideRequest(Guid FieldId, bool Disabled, string? Label, bool? Required, List<string>? Options, bool? ShowAsTag = null);
     public sealed record TenantFieldsRequest(List<FieldRequest> Local, List<OverrideRequest> Overrides);
 
     public static object ToDto(ResolvedCustomField f) => new
     {
-        f.Id, f.Spec.Key, f.Spec.Label, Type = f.Spec.Type.ToString(), f.Spec.Required, f.Spec.Options, f.SortOrder,
+        f.Id, f.Spec.Key, f.Spec.Label, Type = f.Spec.Type.ToString(), f.Spec.Required, f.Spec.Options, f.Spec.ShowAsTag, f.SortOrder,
         Origin = f.Origin.ToString(), State = f.State.ToString(), f.IsActive,
-        Inherited = f.Inherited is { } i ? new { i.Label, i.Required, i.Options } : null,
+        Inherited = f.Inherited is { } i ? new { i.Label, i.Required, i.Options, i.ShowAsTag } : null,
     };
 
     private static void Validate(IReadOnlyList<FieldRequest> body)
@@ -54,6 +54,7 @@ public static class CustomFieldEndpoints
             e.Label = f.Label.Trim();
             e.Type = f.Type;
             e.Required = f.Required;
+            e.ShowAsTag = f.ShowAsTag;
             e.Options = f.Type == CustomFieldType.Select ? CleanOptions(f.Options) : [];
             e.SortOrder = order++;
         }
@@ -75,7 +76,7 @@ public static class CustomFieldEndpoints
                 var o = overrides.FirstOrDefault(x => x.FieldId == f.Id);
                 return new
                 {
-                    f.Id, f.Key, f.Label, Type = f.Type.ToString(), f.Required, f.Options, f.SortOrder,
+                    f.Id, f.Key, f.Label, Type = f.Type.ToString(), f.Required, f.Options, f.ShowAsTag, f.SortOrder,
                     TenantsModified = o?.Modified ?? 0, TenantsDisabled = o?.Disabled ?? 0,
                 };
             }));
@@ -134,7 +135,7 @@ public static class CustomFieldEndpoints
             {
                 var field = globals.FirstOrDefault(f => f.Id == o.FieldId) ?? throw ApiException.BadRequest("invalid", L.T("Unbekanntes globales Feld."));
                 var spec = new CustomFieldOverrideSpec(o.Disabled, string.IsNullOrWhiteSpace(o.Label) ? null : o.Label.Trim(), o.Required,
-                    field.Type == CustomFieldType.Select && o.Options is not null ? CleanOptions(o.Options) : null);
+                    field.Type == CustomFieldType.Select && o.Options is not null ? CleanOptions(o.Options) : null, o.ShowAsTag);
                 if (CustomFieldInheritance.IsNoOp(field.ToSpec(), spec)) continue;
                 // Store only what differs, so later changes on platform level still reach the tenant.
                 db.CustomFieldOverrides.Add(new CustomFieldOverride
@@ -143,6 +144,7 @@ public static class CustomFieldEndpoints
                     Label = spec.Label == field.Label ? null : spec.Label,
                     Required = spec.Required == field.Required ? null : spec.Required,
                     Options = spec.Options is { Count: > 0 } opts && !opts.SequenceEqual(field.Options) ? [.. opts] : null,
+                    ShowAsTag = spec.ShowAsTag == field.ShowAsTag ? null : spec.ShowAsTag,
                 });
             }
             audit.Add(AuditService.User(user), AuditActions.FieldsUpdated, tenantId, details: body);

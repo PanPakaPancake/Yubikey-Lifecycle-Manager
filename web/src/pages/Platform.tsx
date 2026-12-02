@@ -86,14 +86,14 @@ function GlobalFieldsCard({ editable }: { editable: boolean }) {
   const list: (CustomField & Partial<GlobalField>)[] = draft ?? data ?? [];
   const update = (i: number, patch: Partial<CustomField>) => setDraft(list.map((f, j) => (j === i ? { ...f, ...patch } : f)));
   const save = () => run(async () => {
-    await api.put('/api/fields', list.map((f) => ({ key: f.key, label: f.label, type: f.type, required: f.required, options: f.type === 'Select' ? f.options : [] })));
+    await api.put('/api/fields', list.map((f) => ({ key: f.key, label: f.label, type: f.type, required: f.required, options: f.type === 'Select' ? f.options : [], showAsTag: f.showAsTag ?? true })));
     await reload();
     setDraft(null);
   });
 
   return (
     <Card title={<span id="fields">{tr("Globale Zusatzfelder für Keys")}</span>} className="mt"
-      actions={editable && <button onClick={() => setDraft([...list, { key: '', label: '', type: 'Text', required: false, options: [] }])}>{tr("Feld hinzufügen")}</button>}>
+      actions={editable && <button onClick={() => setDraft([...list, { key: '', label: '', type: 'Text', required: false, options: [], showAsTag: true }])}>{tr("Feld hinzufügen")}</button>}>
       <p className="muted small" style={{ marginTop: 0 }}>
         {tr("Diese Felder gelten in allen Tenants. Ein Tenant kann ein Feld für sich verändern (Bezeichnung, Pflicht, Optionen) oder deaktivieren und eigene, lokale Felder ergänzen. Wird ein Feld hier entfernt, verschwinden auch die Anpassungen in den Tenants; bereits gespeicherte Werte an den Keys bleiben erhalten.")}
       </p>
@@ -101,8 +101,8 @@ function GlobalFieldsCard({ editable }: { editable: boolean }) {
       {!editable && <Info>{tr("Globale Felder können Owner mit Zugriff auf alle Tenants bearbeiten.")}</Info>}
       {list.length === 0 && <p className="muted">{tr("Keine globalen Zusatzfelder. Beispiele: Kostenstelle, Standort, Inventarnummer.")}</p>}
       {list.length > 0 && (
-        <table>
-          <thead><tr><th>{tr("Bezeichnung")}</th><th>{tr("Schlüssel")}</th><th>{tr("Typ")}</th><th>{tr("Optionen")}</th><th>{tr("Pflicht")}</th><th>{tr("In Tenants")}</th><th /></tr></thead>
+        <div style={{ overflowX: 'auto' }}><table>
+          <thead><tr><th>{tr("Bezeichnung")}</th><th>{tr("Schlüssel")}</th><th>{tr("Typ")}</th><th>{tr("Optionen")}</th><th>{tr("Pflicht")}</th><th title={tr("Wert erscheint im Inventar wie ein Tag, z. B. „Herkunft: LOG-IN“, und lässt sich filtern.")}>{tr("Als Tag")}</th><th>{tr("In Tenants")}</th><th /></tr></thead>
           <tbody>
             {list.map((f, i) => (
               <tr key={f.id ?? 'n' + i}>
@@ -115,6 +115,7 @@ function GlobalFieldsCard({ editable }: { editable: boolean }) {
                 </td>
                 <td>{f.type === 'Select' && <ListInput value={f.options} disabled={!editable} placeholder={tr("A, B, C")} onChange={(options) => update(i, { options })} />}</td>
                 <td><input type="checkbox" checked={f.required} disabled={!editable} onChange={(e) => update(i, { required: e.target.checked })} /></td>
+                <td><input type="checkbox" aria-label={tr("Als Tag zeigen")} checked={f.showAsTag ?? true} disabled={!editable} onChange={(e) => update(i, { showAsTag: e.target.checked })} /></td>
                 <td className="small">
                   {!f.id ? <span className="muted">{tr("neu")}</span> : (f.tenantsModified || f.tenantsDisabled) ? (
                     <>
@@ -127,7 +128,7 @@ function GlobalFieldsCard({ editable }: { editable: boolean }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       <ErrorBox error={error} />
       {draft && <div className="actions" style={{ marginTop: 12 }}><button onClick={() => setDraft(null)}>{tr("Verwerfen")}</button><button className="primary" disabled={busy} onClick={save}>{tr("Felder speichern")}</button></div>}

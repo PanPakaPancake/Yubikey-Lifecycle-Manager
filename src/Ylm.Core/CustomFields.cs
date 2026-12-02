@@ -5,7 +5,8 @@ namespace Ylm.Core;
 
 public enum CustomFieldType { Text = 0, Number = 1, Date = 2, Select = 3, Boolean = 4 }
 
-public sealed record CustomFieldSpec(string Key, string Label, CustomFieldType Type, bool Required, IReadOnlyList<string> Options);
+/// <param name="ShowAsTag">Value appears as a chip next to the tags in the inventory (e.g. „Herkunft: LOG-IN“) and can be filtered like a tag.</param>
+public sealed record CustomFieldSpec(string Key, string Label, CustomFieldType Type, bool Required, IReadOnlyList<string> Options, bool ShowAsTag = true);
 
 public static class CustomFieldValidator
 {
@@ -56,6 +57,39 @@ public static class Tags
             .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList();
 }
 
+/// <summary>A custom field value shown like a tag in the inventory.</summary>
+public sealed record FieldTag(string Key, string Label, string Type, string Value);
+
+public static class FieldTags
+{
+    /// <summary>
+    /// Chips for the inventory: values of active fields with „show as tag“, in field order. Yes/no fields appear only
+    /// when set to yes (the label alone is the chip), empty values are left out.
+    /// </summary>
+    public static IReadOnlyList<FieldTag> For(IEnumerable<CustomFieldSpec> specs, IReadOnlyDictionary<string, string?> values)
+    {
+        var result = new List<FieldTag>();
+        foreach (var spec in specs.Where(s => s.ShowAsTag))
+        {
+            var value = values.FirstOrDefault(kv => kv.Key.Equals(spec.Key, StringComparison.OrdinalIgnoreCase)).Value?.Trim();
+            if (string.IsNullOrEmpty(value)) continue;
+            if (spec.Type == CustomFieldType.Boolean && value != "true") continue;
+            result.Add(new(spec.Key, spec.Label, spec.Type.ToString(), value));
+        }
+        return result;
+    }
+
+    /// <summary>Parses the inventory filter „key=value“ (value may contain „=“).</summary>
+    public static (string Key, string Value)? ParseFilter(string? filter)
+    {
+        if (string.IsNullOrWhiteSpace(filter)) return null;
+        var i = filter.IndexOf('=');
+        if (i <= 0 || i == filter.Length - 1) return null;
+        var key = filter[..i].Trim();
+        return CustomFieldValidator.IsValidKey(key) ? (key, filter[(i + 1)..].Trim()) : null;
+    }
+}
+
 /// <summary>Where a custom field was created: on platform level (inherited by every tenant) or in one tenant.</summary>
 public enum CustomFieldOrigin { Global = 0, Tenant = 1 }
 
@@ -75,7 +109,7 @@ public enum CustomFieldState
 public sealed record CustomFieldDef(Guid Id, CustomFieldSpec Spec, int SortOrder);
 
 /// <summary>Tenant-level change of a global field. Key and type cannot be changed, otherwise API and exports would no longer match.</summary>
-public sealed record CustomFieldOverrideSpec(bool Disabled, string? Label, bool? Required, IReadOnlyList<string>? Options);
+public sealed record CustomFieldOverrideSpec(bool Disabled, string? Label, bool? Required, IReadOnlyList<string>? Options, bool? ShowAsTag = null);
 
 public sealed record ResolvedCustomField(Guid Id, CustomFieldSpec Spec, CustomFieldOrigin Origin, CustomFieldState State, CustomFieldSpec? Inherited, int SortOrder)
 {
@@ -113,6 +147,7 @@ public static class CustomFieldInheritance
     {
         Label = string.IsNullOrWhiteSpace(o.Label) ? global.Label : o.Label.Trim(),
         Required = o.Required ?? global.Required,
+        ShowAsTag = o.ShowAsTag ?? global.ShowAsTag,
         Options = global.Type == CustomFieldType.Select && o.Options is { Count: > 0 } opts ? opts : global.Options,
     };
 
@@ -120,5 +155,5 @@ public static class CustomFieldInheritance
     public static bool IsNoOp(CustomFieldSpec global, CustomFieldOverrideSpec o) => !o.Disabled && SameSpec(Apply(global, o), global);
 
     private static bool SameSpec(CustomFieldSpec a, CustomFieldSpec b) =>
-        a.Key == b.Key && a.Label == b.Label && a.Type == b.Type && a.Required == b.Required && a.Options.SequenceEqual(b.Options);
+        a.Key == b.Key && a.Label == b.Label && a.Type == b.Type && a.Required == b.Required && a.ShowAsTag == b.ShowAsTag && a.Options.SequenceEqual(b.Options);
 }
