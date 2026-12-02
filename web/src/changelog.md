@@ -9,6 +9,11 @@ Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:
 
 ## 0.14.3 · 2026-12-01
 - Verbessert: Im Kundenmenü stehen „Sicherheitshinweise“ und „Erinnerungen“ jetzt ganz unten, nach dem Audit-Log.
+- Neu: Die ToDo-Liste ist in der Stapelregistrierung aufgegangen. Meldet ein Ticketsystem Personen, die einen Key bekommen sollen, entsteht daraus direkt ein Stapel mit Ticket-Nummer, Link und Fälligkeit, der sich am Agent Key für Key abarbeiten lässt. Solche Anfragen stehen unter Registrieren → Stapel im Reiter „Anfragen“; der Menüpunkt „ToDo-Liste“ entfällt, alte Lesezeichen führen dorthin.
+- Neu: Schnittstelle `POST /api/v1/batches` für Ticketsysteme: ein Stapel je Ticket mit beliebig vielen Personen, optional mit Profil und fester Seriennummer je Person. Gleiches Ticket noch einmal geschickt ergänzt den offenen Stapel statt einen zweiten anzulegen. Dazu `GET /api/v1/batches` (Stand je Person) sowie Zurückziehen einzelner Personen oder des ganzen Stapels.
+- Verbessert: Bekommt eine Person aus einer Anfrage ihren Key auf anderem Weg (Einzel-Wizard, geteilter Key), ist sie im Stapel automatisch erledigt – wie bisher beim ToDo.
+- Verbessert: Die Erinnerung „Personen ohne Ersatz-Key“ trägt die Betroffenen auf Wunsch in einen gemeinsamen Stapel „Ersatz-Keys (Erinnerung)“ ein statt einzelne ToDos anzulegen.
+- Hinweis für Ticketsystem-Anbindungen: Die bisherige ToDo-Schnittstelle (`/api/v1/todos`) funktioniert weiter, ist aber als veraltet markiert (Header `Deprecation: true`) und arbeitet jetzt auf Stapeln. Bitte auf `/api/v1/batches` umstellen. Die API-Rechte heißen jetzt „Stapel lesen“ (`batches.read`) und „Stapel anlegen“ (`batches.write`), die Webhook-Ereignisse `batch.request_created`, `batch.request_completed` und `batch.request_cancelled`; vorhandene Schlüssel und Abos werden beim Update umgestellt. Offene ToDos werden zu Stapeln mit derselben ID.
 
 ## 0.14.2 · 2026-12-01
 - Behoben: Bei Zusatzfeldern vom Typ „Auswahl“ ließ sich im Feld „Optionen“ kein Komma tippen, sodass sich mehrere Optionen nicht eintragen ließen. Das gilt für globale Zusatzfelder ebenso wie für eigene und geerbte Zusatzfelder eines Tenants.

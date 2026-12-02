@@ -155,7 +155,7 @@ public static class BatchRequestService
                 continue;
             }
             var serial = p.ExpectedSerialNumber is { } s && s > 0 && serials.Add(s) ? s : (int?)null;
-            Guid? profileId = p.ProfileId ?? (!created && spec.DefaultProfileId is { } d && d != batch.DefaultProfileId ? d : null);
+            Guid? profileId = p.ProfileId ?? (!created && spec.DefaultProfileId is { } d && d != batch.DefaultProfileId ? (Guid?)d : null);
             string? groupName = profileId is null ? null : "API";
             if (profileId is null && groupProfiles.Count > 0 && graph is not null)
             {
