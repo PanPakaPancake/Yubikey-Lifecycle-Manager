@@ -115,7 +115,7 @@ export interface YubiKey {
   /** Werte der Zusatzfelder mit „Als Tag zeigen“; nur in der Inventarliste gefüllt. */
   fieldTags?: FieldTag[];
   pinChangeForced?: boolean; createdAt: string; updatedAt: string; statusChangedAt: string; advisories: Advisory[];
-  usage: KeyUsage; custodian?: string | null; identifiedAt?: string | null;
+  usage: KeyUsage; custodian?: string | null; identifiedAt?: string | null; identifiedManually?: boolean;
   nextStates: KeyStatus[]; registrations: Registration[];
 }
 
