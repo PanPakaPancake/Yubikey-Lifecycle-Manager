@@ -17,6 +17,8 @@ on:
 permissions:
   contents: read
   packages: write
+  # Signieren der Images ohne Schlüssel (cosign/Sigstore).
+  id-token: write
 
 concurrency:
   group: rebuild
@@ -84,6 +86,7 @@ jobs:
         if: steps.scan.outputs.need == '1'
       - name: Server-Image neu bauen
         if: steps.scan.outputs.need == '1'
+        id: build_server
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -94,9 +97,13 @@ jobs:
           tags: |
             ${{ steps.rel.outputs.server }}:${{ steps.rel.outputs.version }}
             ${{ steps.rel.outputs.server }}:latest
+          # SBOM und Herkunftsnachweis (SLSA-Provenance) als Attestierung am Image.
+          sbom: true
+          provenance: mode=max
           push: true
       - name: Updater-Image neu bauen
         if: steps.scan.outputs.need == '1'
+        id: build_updater
         uses: docker/build-push-action@v6
         with:
           context: ./updater
@@ -106,6 +113,9 @@ jobs:
           tags: |
             ${{ steps.rel.outputs.updater }}:${{ steps.rel.outputs.version }}
             ${{ steps.rel.outputs.updater }}:latest
+          # SBOM und Herkunftsnachweis (SLSA-Provenance) als Attestierung am Image.
+          sbom: true
+          provenance: mode=max
           push: true
       - name: Caddy-Image vorhanden?
         id: caddy
@@ -113,6 +123,7 @@ jobs:
         run: echo "build=$([ -f caddy/Dockerfile ] && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
       - name: Caddy-Image neu bauen
         if: steps.scan.outputs.need == '1' && steps.caddy.outputs.build == '1'
+        id: build_caddy
         uses: docker/build-push-action@v6
         with:
           context: ./caddy
@@ -122,7 +133,21 @@ jobs:
           tags: |
             ${{ steps.rel.outputs.caddy }}:${{ steps.rel.outputs.version }}
             ${{ steps.rel.outputs.caddy }}:latest
+          # SBOM und Herkunftsnachweis (SLSA-Provenance) als Attestierung am Image.
+          sbom: true
+          provenance: mode=max
           push: true
+      - uses: sigstore/cosign-installer@v4
+        if: steps.scan.outputs.need == '1'
+      - name: Images signieren (cosign, ohne Schlüssel über GitHub OIDC)
+        if: steps.scan.outputs.need == '1'
+        # Prüfen: cosign verify <image>@<digest> --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+        #   --certificate-identity-regexp '^https://github.com/<owner>/<repo>/\.github/workflows/(release|rebuild)\.yml@'
+        run: |
+          sign() { if [ -n "$2" ]; then cosign sign --yes "$1@$2"; fi; }
+          sign "${{ steps.rel.outputs.server }}" "${{ steps.build_server.outputs.digest }}"
+          sign "${{ steps.rel.outputs.updater }}" "${{ steps.build_updater.outputs.digest }}"
+          sign "${{ steps.rel.outputs.caddy }}" "${{ steps.build_caddy.outputs.digest }}"
       - name: Ergebnis nach dem Neubau
         if: steps.scan.outputs.need == '1'
         run: |

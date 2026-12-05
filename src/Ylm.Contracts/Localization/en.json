@@ -1121,5 +1121,6 @@
  "Der Stapel ist bereits abgeschlossen oder abgebrochen.": "The batch is already completed or cancelled.",
  "In der Plattform übersprungen": "Skipped in the platform",
  "Ersatz-Keys (Erinnerung)": "Spare keys (reminder)",
- "Personen mit nur einem Key: einen zweiten Key registrieren und getrennt aufbewahren lassen.": "People with only one key: register a second key and have it stored separately."
+ "Personen mit nur einem Key: einen zweiten Key registrieren und getrennt aufbewahren lassen.": "People with only one key: register a second key and have it stored separately.",
+ "Audit-Log-Anker (Prüfwert der Hash-Kette, einmal täglich)": "Audit log anchor (check value of the hash chain, once a day)"
 }

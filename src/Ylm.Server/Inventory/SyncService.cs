@@ -211,6 +211,17 @@ public sealed class BackgroundJobs(IServiceScopeFactory scopes, IOptions<YlmOpti
             logger.LogWarning(ex, "Prüfung des App-Zertifikats fehlgeschlagen");
         }
 
+        try
+        {
+            var hours = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<YlmOptions>>().Value.AuditAnchorHours;
+            var anchor = await AuditService.AnchorIfDueAsync(db, scope.ServiceProvider.GetRequiredService<AuditService>(), TimeSpan.FromHours(hours), now, ct);
+            if (anchor is not null) logger.LogInformation("Audit-Log-Anker: {Details}", anchor.Details);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Audit-Log-Anker fehlgeschlagen");
+        }
+
         var expired = await db.Tenants.Where(t => t.Status == TenantStatus.Offboarded && t.DataDeletionDueAt != null && t.DataDeletionDueAt <= now).ToListAsync(ct);
         foreach (var t in expired)
         {
