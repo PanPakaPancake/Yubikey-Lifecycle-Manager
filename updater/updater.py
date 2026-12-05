@@ -37,6 +37,13 @@ SERVER_URL = os.environ.get("SERVER_URL", "http://server:8080")
 # Vor jedem Update per Klick eine Sicherung anlegen und bei einem Fehlstart zurückrollen ("off" schaltet ab).
 UPDATE_BACKUP = os.environ.get("UPDATE_BACKUP", "on").strip().lower() not in ("off", "false", "0", "no")
 HEALTH_TIMEOUT = int(os.environ.get("UPDATE_HEALTH_TIMEOUT", "300"))
+# Signaturprüfung des neuen Server-Images vor dem Neustart (cosign, Sigstore):
+# warn = prüfen und Ergebnis protokollieren (Standard), require = ohne gültige Signatur kein Update, off = nicht prüfen.
+VERIFY = os.environ.get("UPDATE_VERIFY", "warn").strip().lower()
+VERIFY_ISSUER = "https://token.actions.githubusercontent.com"
+# Nur Images, die die Workflows Release bzw. Sicherheits-Neubau dieses Repositorys gebaut haben.
+VERIFY_IDENTITY = os.environ.get("UPDATE_VERIFY_IDENTITY",
+                                 r"(?i)^https://github\.com/PanPakaPancake/Yubikey-Lifecycle-Manager/\.github/workflows/(release|rebuild)\.yml@refs/")
 
 # Hosting-Einstellungen, die die Plattform ändern darf (alles andere in .env bleibt unangetastet).
 HOSTING_KEYS = {"YLM_MODE", "YLM_PUBLIC_URL", "COMPOSE_PROFILES", "YLM_DOMAIN", "YLM_DOMAIN_ALIASES", "YLM_CADDY_TLS",
@@ -165,6 +172,30 @@ def rollback(base, env, previous, backup):
         log("Rollback: Der Server meldet sich auch mit der vorigen Version nicht. Bitte docs/BETRIEB.md, Abschnitt Update, Rollback von Hand.")
 
 
+def verify_image(base, env):
+    """Prüft die cosign-Signatur des gerade geladenen Server-Images. Gibt True/False zurück, None wenn nicht geprüft."""
+    if VERIFY == "off":
+        return None
+    image = subprocess.run(base + ["config", "--images", SERVICE], cwd=PROJECT_DIR, env=env, capture_output=True, text=True).stdout.strip().splitlines()
+    ref = image[0] if image else ""
+    digests = inspect(ref, "{{range .RepoDigests}}{{println .}}{{end}}").split() if ref else []
+    repo = ref.rsplit(":", 1)[0] if ":" in ref.split("/")[-1] else ref
+    digest = next((d for d in digests if d.split("@")[0] == repo), digests[0] if digests else "")
+    if not digest:
+        log(f"Signaturprüfung: Digest von {ref or SERVICE} nicht gefunden.")
+        return False
+    log(f"Signaturprüfung: {digest}")
+    proc = subprocess.run(["cosign", "verify", "--certificate-oidc-issuer", VERIFY_ISSUER,
+                           "--certificate-identity-regexp", VERIFY_IDENTITY, "-o", "text", digest],
+                          capture_output=True, text=True, timeout=120)
+    if proc.returncode == 0:
+        log("Signatur gültig: gebaut von GitHub Actions dieses Projekts.")
+        return True
+    detail = (proc.stderr or proc.stdout).strip().splitlines()
+    log("Signatur nicht bestätigt: " + (detail[-1] if detail else f"cosign Fehler {proc.returncode}"))
+    return False
+
+
 def do_update(version):
     try:
         project = compose_project()
@@ -188,6 +219,18 @@ def do_update(version):
         else:
             log("Sicherung vor dem Update ist abgeschaltet (YLM_UPDATE_BACKUP=off).")
         run(base + ["pull", SERVICE], env)
+        try:
+            verified = verify_image(base, env)
+        except (OSError, subprocess.SubprocessError) as e:
+            log(f"Signaturprüfung nicht möglich: {e}")
+            verified = False
+        state["verified"] = verified
+        if verified is False and VERIFY == "require":
+            raise RuntimeError("Update abgebrochen: Die Signatur des neuen Images ließ sich nicht bestätigen (UPDATE_VERIFY=require). "
+                               "Der Server läuft unverändert weiter.")
+        if verified is False:
+            log("Hinweis: Das Update läuft trotzdem weiter (UPDATE_VERIFY=warn). Versionen vor 0.14.4 sind nicht signiert, "
+                "und ohne Internetzugang zu Sigstore schlägt die Prüfung ebenfalls fehl.")
         run(base + ["up", "-d", "--no-build", "--no-deps", SERVICE], env)
         log("Warte, bis der neue Server bereit ist …")
         if not wait_healthy(HEALTH_TIMEOUT):
@@ -551,7 +594,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(409, {"error": "running"})
         state.update({"state": "running", "startedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                       "finishedAt": None, "version": version or "latest", "log": [],
-                      "previousVersion": None, "backup": None, "rolledBack": False})
+                      "previousVersion": None, "backup": None, "rolledBack": False, "verified": None})
         log(f"Update auf {version or 'latest'} gestartet.")
         threading.Thread(target=do_update, args=(version,), daemon=True).start()
         self._send(202, {"state": "running"})

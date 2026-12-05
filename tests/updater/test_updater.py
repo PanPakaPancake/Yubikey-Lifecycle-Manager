@@ -25,6 +25,7 @@ class UpdateFlowTests(unittest.TestCase):
         self.u.compose_project = lambda: "ylm"
         self.u.current_server_version = lambda project: "0.14.3"
         self.u.follow_up_refresh = lambda trigger: None
+        self.u.verify_image = lambda base, env: True
 
         def run(cmd, env):
             self.commands.append((cmd, env.get("YLM_VERSION")))
@@ -76,6 +77,22 @@ class UpdateFlowTests(unittest.TestCase):
         self.u.server_info = lambda: next(answers)
         with unittest.mock.patch.object(self.u.time, "sleep"):
             self.assertTrue(self.u.wait_healthy(60))
+
+    def test_unverified_image_is_refused_with_require(self):
+        self.u.VERIFY = "require"
+        self.u.verify_image = lambda base, env: False
+        self.u.wait_healthy = lambda timeout: True
+        self.u.do_update("0.14.4")
+        self.assertEqual("failed", self.u.state["state"])
+        self.assertFalse(any(self.tail(c)[:1] == ["up"] for c, _ in self.commands))
+
+    def test_unverified_image_only_warns_by_default(self):
+        self.u.verify_image = lambda base, env: False
+        self.u.wait_healthy = lambda timeout: True
+        self.u.do_update("0.14.4")
+        self.assertEqual("done", self.u.state["state"])
+        self.assertFalse(self.u.state["verified"])
+        self.assertTrue(any("UPDATE_VERIFY=warn" in line for line in self.u.state["log"]))
 
     def test_backup_can_be_switched_off(self):
         self.u.UPDATE_BACKUP = False

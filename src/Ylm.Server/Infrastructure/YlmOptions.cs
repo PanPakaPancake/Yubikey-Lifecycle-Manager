@@ -78,6 +78,12 @@ public sealed class YlmOptions
     /// </summary>
     public string? MetricsToken { get; set; }
 
+    /// <summary>
+    /// Abstand der Audit-Log-Anker in Stunden (0 = aus). Ein Anker hält Sequenz und Hash des letzten Eintrags fest
+    /// und geht als Ereignis audit.anchor an Webhooks/Mail-Alarme und ins Server-Protokoll.
+    /// </summary>
+    public int AuditAnchorHours { get; set; } = 24;
+
     /// <summary>Run background jobs (sync, retention). Disabled in tests.</summary>
     public bool EnableBackgroundJobs { get; set; } = true;
 }
