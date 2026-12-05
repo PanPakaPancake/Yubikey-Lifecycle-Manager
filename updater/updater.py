@@ -12,6 +12,8 @@ Anmeldung: Header "Authorization: Bearer <UPDATER_TOKEN>". Ohne UPDATER_TOKEN ni
 Erreichbar nur im internen Compose-Netz (kein veröffentlichter Port).
 
 AUTO_REFRESH=HH:MM (Standard 04:00, "off" = aus) startet /refresh täglich zu dieser Uhrzeit (Zeitzone TZ).
+Vorher fragt er den Server (GET /internal/restart-check); laufen dort Registrierungen oder liegen PIN-Briefe noch
+nicht abgeholt im Speicher, verschiebt er bis zu 4 Stunden.
 """
 import base64
 import hmac
@@ -24,6 +26,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 TOKEN = os.environ.get("UPDATER_TOKEN", "").strip()
@@ -32,6 +35,9 @@ SERVICE = os.environ.get("UPDATE_SERVICE", "server")
 VERSION_RE = re.compile(r"^v?\d+\.\d+\.\d+([-.][0-9A-Za-z.]+)?$")
 AUTO_REFRESH = os.environ.get("AUTO_REFRESH", "04:00").strip().lower()
 TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
+# Server für die Rückfrage vor den nächtlichen Sicherheitsupdates (Compose-Dienst "server").
+SERVER_URL = os.environ.get("SERVER_URL", f"http://{SERVICE}:8080")
+POSTPONE_MAX = 4 * 3600
 
 # Hosting-Einstellungen, die die Plattform ändern darf (alles andere in .env bleibt unangetastet).
 HOSTING_KEYS = {"YLM_MODE", "YLM_PUBLIC_URL", "COMPOSE_PROFILES", "YLM_DOMAIN", "YLM_DOMAIN_ALIASES", "YLM_CADDY_TLS",
@@ -378,6 +384,21 @@ def restore_refresh_state():
         state["log"] = (logs.stdout + logs.stderr).splitlines()[-60:]
 
 
+def server_busy():
+    """Fragt den Server, ob ein Neustart gerade etwas zerstören würde (laufende Registrierungen, nicht abgeholte
+    PIN-Briefe, die nur im Arbeitsspeicher liegen). Ist der Server nicht erreichbar oder zu alt, gilt: nicht beschäftigt."""
+    try:
+        req = urllib.request.Request(SERVER_URL.rstrip("/") + "/internal/restart-check",
+                                     headers={"Authorization": f"Bearer {TOKEN}"})
+        with urllib.request.urlopen(req, timeout=10) as res:  # noqa: S310 (feste interne Adresse)
+            body = json.loads(res.read() or b"{}")
+        if body.get("busy"):
+            return f"{body.get('runningJobs', 0)} laufende Vorgänge, {body.get('pendingLetters', 0)} nicht abgeholte PIN-Briefe"
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
 def scheduler():
     m = TIME_RE.match(AUTO_REFRESH)
     if not m or not TOKEN:
@@ -386,11 +407,25 @@ def scheduler():
     print(f"Automatische Sicherheitsupdates der Container täglich um {AUTO_REFRESH}.", flush=True)
     target = (int(m.group(1)), int(m.group(2)))
     last_day = time.strftime("%Y-%m-%d")  # nicht direkt nach dem Start
+    postponed_since = None
     while True:
         time.sleep(30)
         t = time.localtime()
         day = time.strftime("%Y-%m-%d", t)
         if (t.tm_hour, t.tm_min) >= target and day != last_day:
+            # Laufen gerade Registrierungen oder liegen PIN-Briefe ungelesen im Speicher, alle 10 Minuten erneut
+            # fragen, höchstens POSTPONE_MAX Sekunden lang (danach sind auch Stapel-Briefe abgelaufen).
+            busy = server_busy()
+            waited = 0 if postponed_since is None else time.time() - postponed_since
+            if busy and waited < POSTPONE_MAX:
+                if postponed_since is None:
+                    postponed_since = time.time()
+                    print(f"Sicherheitsupdates verschoben: {busy}.", flush=True)
+                time.sleep(570)
+                continue
+            if busy:
+                print(f"Sicherheitsupdates laufen trotz {busy} (seit {int(waited // 60)} Minuten verschoben).", flush=True)
+            postponed_since = None
             last_day = day
             start_refresh("zeitgesteuert")
 
