@@ -489,9 +489,20 @@ public sealed class GraphClient(HttpClient http, GraphTokenProvider tokens, stri
 
     public async Task<CreationOptions> GetCreationOptionsAsync(string userId, int challengeTimeoutMinutes = 5, CancellationToken ct = default)
     {
-        // Provisioning on behalf is currently only available on the beta endpoint.
-        using var doc = await SendAsync(HttpMethod.Get,
-            $"{Beta}/users/{Uri.EscapeDataString(userId)}/authentication/fido2Methods/creationOptions(challengeTimeoutInMinutes={challengeTimeoutMinutes})", ct);
+        // Registrierung im Auftrag ist seit 2025 in v1.0 verfügbar (ohne eigene Challenge-Laufzeit, Standard 5 Minuten).
+        // Kennt die Cloud des Tenants den v1.0-Pfad noch nicht (z. B. Behörden-Clouds), weiter mit beta.
+        var user = Uri.EscapeDataString(userId);
+        JsonDocument? doc;
+        try
+        {
+            doc = await SendAsync(HttpMethod.Get, $"{V1}/users/{user}/authentication/fido2Methods/creationOptions", ct);
+        }
+        catch (GraphException e) when (IsUnknownEndpoint(e))
+        {
+            doc = await SendAsync(HttpMethod.Get,
+                $"{Beta}/users/{user}/authentication/fido2Methods/creationOptions(challengeTimeoutInMinutes={challengeTimeoutMinutes})", ct);
+        }
+        using var _ = doc;
         var root = doc!.RootElement;
         var publicKey = root.GetProperty("publicKey").Clone();
         return new CreationOptions(publicKey, DateTimeOffset.TryParse(Str(root, "challengeTimeoutDateTime"), out var t) ? t : null);
@@ -512,9 +523,28 @@ public sealed class GraphClient(HttpClient http, GraphTokenProvider tokens, stri
                 },
             },
         };
-        using var doc = await SendAsync(HttpMethod.Post, $"{Beta}/users/{Uri.EscapeDataString(userId)}/authentication/fido2Methods", ct, body);
+        var user = Uri.EscapeDataString(userId);
+        JsonDocument? doc;
+        try
+        {
+            doc = await SendAsync(HttpMethod.Post, $"{V1}/users/{user}/authentication/fido2Methods", ct, body);
+        }
+        catch (GraphException e) when (e.StatusCode is 404 or 405 && IsUnknownEndpoint(e))
+        {
+            // Nur bei unbekanntem Pfad wiederholen: Ein abgelehnter Passkey (400) käme von beta genauso zurück
+            // und würde die Challenge ein zweites Mal verbrauchen.
+            doc = await SendAsync(HttpMethod.Post, $"{Beta}/users/{user}/authentication/fido2Methods", ct, body);
+        }
+        using var _ = doc;
         return ToMethod(doc!.RootElement);
     }
+
+    /// <summary>
+    /// Graph kennt den Pfad in dieser Version nicht (Segment oder Funktion unbekannt), im Unterschied zu
+    /// fachlichen Fehlern wie fehlenden Rechten (403) oder einem unbekannten Benutzer.
+    /// </summary>
+    private static bool IsUnknownEndpoint(GraphException e) =>
+        e.StatusCode is 400 or 404 or 405 && e.GraphCode is null or "BadRequest" or "ResourceNotFound" or "segmentNotFound" or "Request_UnsupportedQuery";
 
     // ---- Passkey-Rollout ----
 
