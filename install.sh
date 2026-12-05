@@ -126,12 +126,12 @@ fi
 REF="$VERSION"
 info "Version: $VERSION"
 
-mkdir -p "$DIR/deploy" "$DIR/backups" "$DIR/certs"
+mkdir -p "$DIR/deploy" "$DIR/backups" "$DIR/certs" "$DIR/rclone"
 cd "$DIR"
 if [ -d .git ]; then
 	info "$DIR ist ein Git-Checkout: Dateien kommen aus Git (git pull), es wird nichts heruntergeladen."
 else
-	for f in docker-compose.yml deploy/Caddyfile deploy/backup.sh .env.example; do
+	for f in docker-compose.yml deploy/Caddyfile deploy/backup.sh deploy/offsite.sh .env.example; do
 		tmp=$(mktemp)
 		if ! curl -fsSL "$RAW/$REF/$f" -o "$tmp" 2>/dev/null; then
 			# Ältere Releases enthalten noch nicht alle Dateien: dann den Stand von main nehmen.
@@ -144,7 +144,7 @@ else
 		fi
 		mv "$tmp" "$f"
 	done
-	chmod 644 docker-compose.yml deploy/Caddyfile deploy/backup.sh .env.example
+	chmod 644 docker-compose.yml deploy/Caddyfile deploy/backup.sh deploy/offsite.sh .env.example
 fi
 
 # --- Erreichbarkeit -------------------------------------------------------------------------------

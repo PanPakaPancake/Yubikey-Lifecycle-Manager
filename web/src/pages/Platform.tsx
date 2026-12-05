@@ -398,6 +398,8 @@ type UpdaterStatus = {
   state: 'idle' | 'running' | 'done' | 'failed' | 'unreachable' | 'error'; message?: string; version?: string; log?: string[]; finishedAt?: string | null;
   /** Neuere Updater: tägliche Sicherheitsupdates der Container. */
   refresh?: { schedule?: string | null; lastAt?: string | null; result?: 'running' | 'done' | 'failed' | null; trigger?: string | null };
+  /** Neuere Updater: Sicherung vor dem Update und automatischer Rollback. */
+  backup?: string | null; previousVersion?: string | null; rolledBack?: boolean;
 };
 export type UpdateInfo = {
   currentVersion: string; latestVersion?: string | null; updateAvailable: boolean; releaseUrl?: string | null; publishedAt?: string | null; notes?: string | null;
@@ -559,7 +561,10 @@ function UpdatesCard() {
           ? <button className="primary" disabled={busy || status?.state === 'running'} onClick={apply}>{tr("Jetzt auf {latestVersion} aktualisieren", { latestVersion: data.latestVersion })}</button>
           : <Info>{tr("Für das Update per Klick fehlt der Updater-Container: in")} <code>{tr(".env")}</code> <code>{tr("UPDATER_TOKEN")}</code> {tr("setzen (z. B.")} <code>{tr("openssl rand -hex 32")}</code>{tr(") und")} <code>{tr("docker compose up -d")}</code> {tr("ausführen. Alternativ von Hand:")} <code>{tr("docker compose pull && docker compose up -d")}</code>.</Info>)}
         {data.updater.configured && status && (status.state === 'unreachable' || status.state === 'error') && <Info tone="warn">{status.message}</Info>}
-        {status?.state === 'failed' && phase === 'idle' && <Info tone="error">{tr("Das letzte Update ist fehlgeschlagen. Details im Protokoll unten.")}</Info>}
+        {status?.state === 'failed' && phase === 'idle' && (status.rolledBack
+          ? <Info tone="warn">{tr("Das letzte Update ist fehlgeschlagen. Version {previousVersion} und die Daten von vor dem Update wurden automatisch wiederhergestellt. Details im Protokoll unten.", { previousVersion: status.previousVersion ?? '' })}</Info>
+          : <Info tone="error">{tr("Das letzte Update ist fehlgeschlagen. Details im Protokoll unten.")}{status.backup && <> {tr("Sicherung von vor dem Update:")} <code>{status.backup}</code></>}</Info>)}
+        {status?.state === 'done' && status.backup && phase === 'idle' && <p className="small muted">{tr("Sicherung von vor dem letzten Update:")} <code>{status.backup}</code></p>}
         {(log.length > 0 || (status?.state === 'failed' && status.log?.length)) && (
           <details open={phase !== 'idle' || status?.state === 'failed'}><summary className="small muted">{tr("Protokoll")}</summary>
             <pre className="script" style={{ maxHeight: 220, overflow: 'auto' }}>{(log.length ? log : status?.log ?? []).join('\n')}</pre>

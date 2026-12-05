@@ -24,6 +24,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 TOKEN = os.environ.get("UPDATER_TOKEN", "").strip()
@@ -32,6 +33,10 @@ SERVICE = os.environ.get("UPDATE_SERVICE", "server")
 VERSION_RE = re.compile(r"^v?\d+\.\d+\.\d+([-.][0-9A-Za-z.]+)?$")
 AUTO_REFRESH = os.environ.get("AUTO_REFRESH", "04:00").strip().lower()
 TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
+SERVER_URL = os.environ.get("SERVER_URL", "http://server:8080")
+# Vor jedem Update per Klick eine Sicherung anlegen und bei einem Fehlstart zurückrollen ("off" schaltet ab).
+UPDATE_BACKUP = os.environ.get("UPDATE_BACKUP", "on").strip().lower() not in ("off", "false", "0", "no")
+HEALTH_TIMEOUT = int(os.environ.get("UPDATE_HEALTH_TIMEOUT", "300"))
 
 # Hosting-Einstellungen, die die Plattform ändern darf (alles andere in .env bleibt unangetastet).
 HOSTING_KEYS = {"YLM_MODE", "YLM_PUBLIC_URL", "COMPOSE_PROFILES", "YLM_DOMAIN", "YLM_DOMAIN_ALIASES", "YLM_CADDY_TLS",
@@ -87,6 +92,79 @@ def run(cmd, env):
         raise RuntimeError(f"Befehl fehlgeschlagen ({proc.returncode})")
 
 
+def server_info():
+    """Antwort von /healthz des laufenden Servers (Version, Datenbank) oder None."""
+    try:
+        with urllib.request.urlopen(SERVER_URL.rstrip("/") + "/healthz", timeout=5) as r:
+            return json.loads(r.read() or b"{}")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def current_server_version(project):
+    """Version des laufenden Servers: aus /healthz, sonst aus dem Image-Tag. None, wenn unbekannt (z. B. "latest")."""
+    info = server_info() or {}
+    version = str(info.get("version") or "")
+    if VERSION_RE.match(version):
+        return version.lstrip("vV").split("+")[0]
+    ids = subprocess.run(["docker", "ps", "-q", "--filter", f"label=com.docker.compose.project={project}",
+                          "--filter", "label=com.docker.compose.service=" + SERVICE], capture_output=True, text=True).stdout.split()
+    if ids:
+        tag = inspect(ids[0], "{{.Config.Image}}").rsplit(":", 1)
+        if len(tag) == 2 and VERSION_RE.match(tag[1]):
+            return tag[1].lstrip("vV")
+    return None
+
+
+def run_capture(cmd, env):
+    """Wie run(), gibt aber die Ausgabe zurück."""
+    log("$ " + " ".join(cmd))
+    proc = subprocess.run(cmd, cwd=PROJECT_DIR, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for line in proc.stdout.splitlines():
+        log(line)
+    if proc.returncode != 0:
+        raise RuntimeError(f"Befehl fehlgeschlagen ({proc.returncode})")
+    return proc.stdout
+
+
+BACKUP_NAME_RE = re.compile(r"Sicherung erstellt: (ylm-[0-9-]+\.tar\.gz(?:\.enc)?)")
+
+
+def backup_before_update(base, env):
+    """Sicherung über den Dienst "backup" (deploy/backup.sh now). Gibt den Dateinamen zurück."""
+    out = run_capture(base + ["exec", "-T", "backup", "sh", "/backup.sh", "now"], env)
+    m = BACKUP_NAME_RE.search(out)
+    if not m:
+        raise RuntimeError("Sicherung meldet keinen Dateinamen.")
+    return m.group(1)
+
+
+def wait_healthy(timeout):
+    """Wartet, bis der neue Server /healthz mit 200 beantwortet (Migrationen laufen beim Start)."""
+    deadline = time.time() + timeout
+    time.sleep(5)
+    while time.time() < deadline:
+        info = server_info()
+        if info and info.get("status") == "ok":
+            return True
+        time.sleep(5)
+    return False
+
+
+def rollback(base, env, previous, backup):
+    """Server stoppen, Sicherung von vor dem Update einspielen, vorige Version starten."""
+    log(f"Rollback: stelle Version {previous} und die Daten von vor dem Update wieder her ({backup}).")
+    env = dict(env)
+    env["YLM_VERSION"] = previous
+    run(base + ["stop", SERVICE], env)
+    run(base + ["exec", "-T", "backup", "sh", "/backup.sh", "restore", backup], env)
+    run(base + ["up", "-d", "--no-build", "--no-deps", SERVICE], env)
+    if wait_healthy(HEALTH_TIMEOUT):
+        log(f"Rollback abgeschlossen: Version {previous} läuft wieder.")
+    else:
+        log("Rollback: Der Server meldet sich auch mit der vorigen Version nicht. Bitte docs/BETRIEB.md, Abschnitt Update, Rollback von Hand.")
+
+
 def do_update(version):
     try:
         project = compose_project()
@@ -96,12 +174,34 @@ def do_update(version):
         if version:
             env["YLM_VERSION"] = version.lstrip("vV")
         base = ["docker", "compose", "-p", project, "--project-directory", PROJECT_DIR]
+        previous = current_server_version(project)
+        state["previousVersion"] = previous
+        backup = None
+        if UPDATE_BACKUP:
+            log("Sicherung vor dem Update …")
+            try:
+                backup = backup_before_update(base, env)
+            except Exception as e:  # noqa: BLE001
+                raise RuntimeError(f"Sicherung vor dem Update fehlgeschlagen ({e}). Update abgebrochen, es wurde nichts geändert. "
+                                   "Läuft der Dienst \"backup\"? Ohne Sicherung aktualisieren: YLM_UPDATE_BACKUP=off in .env.") from e
+            state["backup"] = backup
+        else:
+            log("Sicherung vor dem Update ist abgeschaltet (YLM_UPDATE_BACKUP=off).")
         run(base + ["pull", SERVICE], env)
         run(base + ["up", "-d", "--no-build", "--no-deps", SERVICE], env)
+        log("Warte, bis der neue Server bereit ist …")
+        if not wait_healthy(HEALTH_TIMEOUT):
+            if backup and previous:
+                rollback(base, env, previous, backup)
+                state["rolledBack"] = True
+                raise RuntimeError(f"Der neue Server wurde nicht bereit. Version {previous} und die Daten von vor dem Update sind wiederhergestellt.")
+            raise RuntimeError("Der neue Server wurde nicht bereit. Automatischer Rollback nicht möglich "
+                               + ("(vorige Version unbekannt)" if backup else "(keine Sicherung)")
+                               + (f". Sicherung von vor dem Update: {backup}" if backup else "") + ". Siehe docs/BETRIEB.md, Abschnitt Update.")
         log("Server aktualisiert. Weitere Container (Updater, Caddy, Datensicherung) auf dieselbe Version bringen …")
         follow_up_refresh("Update")
         state["state"] = "done"
-        log("Update abgeschlossen.")
+        log("Update abgeschlossen." + (f" Sicherung von vor dem Update: {backup}" if backup else ""))
     except Exception as e:  # noqa: BLE001
         state["state"] = "failed"
         log(f"Fehler: {e}")
@@ -450,7 +550,8 @@ class Handler(BaseHTTPRequestHandler):
         if not lock.acquire(blocking=False):
             return self._send(409, {"error": "running"})
         state.update({"state": "running", "startedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                      "finishedAt": None, "version": version or "latest", "log": []})
+                      "finishedAt": None, "version": version or "latest", "log": [],
+                      "previousVersion": None, "backup": None, "rolledBack": False})
         log(f"Update auf {version or 'latest'} gestartet.")
         threading.Thread(target=do_update, args=(version,), daemon=True).start()
         self._send(202, {"state": "running"})
