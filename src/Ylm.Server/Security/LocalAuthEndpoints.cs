@@ -14,6 +14,8 @@ public static class LocalAuthEndpoints
     public sealed record PasskeyLoginRequest(string RequestId, JsonElement Response);
     public sealed record PasskeyRegisterRequest(string RequestId, JsonElement Response, string? Name);
     public sealed record EmergencyLoginRequest(string Upn, string Password, string Code);
+    public sealed record ReauthPasskeyRequest(string RequestId, JsonElement Response);
+    public sealed record ReauthEmergencyRequest(string? Password, string? Code);
     public sealed record TokenRequest(string Token);
     public sealed record SetupPasskeyRequest(string Token, string RequestId, JsonElement Response, string? Name);
     public sealed record SetupEmergencyRequest(string Token, string Password, string Code);
@@ -72,7 +74,7 @@ public static class LocalAuthEndpoints
             var user = await cu.GetAsync();
             var list = await recovery.CreateAsync(user);
             return Results.Ok(new { codes = list, createdAt = DateTimeOffset.UtcNow });
-        });
+        }).RequireRecentSignIn();
 
         // ----- Kontoeinrichtung per Einmal-Link -----
         app.MapPost("/auth/account-setup", async (TokenRequest body, LocalAuthService local) =>
@@ -113,6 +115,23 @@ public static class LocalAuthEndpoints
         }).AllowAnonymous().RequireRateLimiting(SecurityHeaders.AuthRateLimit);
 
         // ----- Eigene Passkeys -----
+        // Erneute Bestätigung vor kritischen Aktionen (siehe RecentSignIn): lokale Konten per Passkey,
+        // Notfallkonten per Passwort und TOTP; Entra-Konten melden sich über /auth/login?reauth=true neu an.
+        var reauth = app.MapGroup("/api/me/reauth").RequireAuthorization().RequireRateLimiting(SecurityHeaders.AuthRateLimit);
+        reauth.MapPost("/passkey/options", async (CurrentUser cu, LocalAuthService local) => Results.Ok(await local.ReauthOptionsAsync(await cu.GetAsync())));
+        reauth.MapPost("/passkey", async (ReauthPasskeyRequest body, CurrentUser cu, LocalAuthService local, CancellationToken ct) =>
+        {
+            await local.CompleteReauthAsync(await cu.GetAsync(), body.RequestId, Parse<AuthenticatorAssertionRawResponse>(body.Response), ct);
+            return Results.NoContent();
+        });
+        reauth.MapPost("/emergency", async (ReauthEmergencyRequest body, CurrentUser cu, LocalAuthService local) =>
+        {
+            var user = await cu.GetAsync();
+            if (user.LoginKind != UserLoginKind.Emergency) throw ApiException.BadRequest("wrong_kind", L.T("Dieses Konto bestätigt mit seiner eigenen Anmeldemethode."));
+            await local.EmergencyLoginAsync(user.Upn, body.Password ?? "", body.Code ?? "");
+            return Results.NoContent();
+        });
+
         var me = app.MapGroup("/api/me/passkeys").RequireAuthorization();
         me.MapGet("", async (CurrentUser cu, YlmDbContext db) =>
         {
@@ -129,13 +148,13 @@ public static class LocalAuthEndpoints
         {
             var user = await RequireLocalAsync(cu);
             return Results.Ok(PasskeyDto(await local.CompleteRegistrationAsync(user, body.RequestId, Parse<AuthenticatorAttestationRawResponse>(body.Response), body.Name, ct)));
-        });
+        }).RequireRecentSignIn();
         me.MapDelete("/{id:guid}", async (Guid id, CurrentUser cu, YlmDbContext db, AuditService audit) =>
         {
             var user = await cu.GetAsync();
             await RemovePasskeyAsync(db, audit, user, user.Id, id);
             return Results.NoContent();
-        });
+        }).RequireRecentSignIn();
 
         // ----- Verwaltung durch Owner -----
         var users = app.MapGroup("/api/users").RequireAuthorization();
@@ -145,7 +164,7 @@ public static class LocalAuthEndpoints
             var user = await db.PlatformUsers.FirstOrDefaultAsync(u => u.Id == id) ?? throw ApiException.NotFound(L.T("Benutzer"));
             var (url, expiresAt) = await local.CreateSetupLinkAsync(user, actor);
             return Results.Ok(new { url, expiresAt });
-        });
+        }).RequireRecentSignIn();
         users.MapGet("/{id:guid}/passkeys", async (Guid id, CurrentUser cu, YlmDbContext db) =>
         {
             await cu.RequireAsync(Permission.ManageUsers);
@@ -157,7 +176,7 @@ public static class LocalAuthEndpoints
             var actor = await cu.RequireAsync(Permission.ManageUsers);
             await RemovePasskeyAsync(db, audit, actor, id, passkeyId);
             return Results.NoContent();
-        });
+        }).RequireRecentSignIn();
 
         // ----- Partnerebene: Anmeldeverfahren -----
         app.MapGet("/api/platform/login", async (CurrentUser cu, YlmDbContext db) =>
@@ -180,7 +199,7 @@ public static class LocalAuthEndpoints
             s.EntraSsoEnabled = body.EntraSsoEnabled;
             await db.SaveChangesAsync();
             return Results.Ok(new { s.EntraSsoEnabled, entraConfigured = s.ClientId is not null, homeTenantId = s.HomeTenantId });
-        }).RequireAuthorization();
+        }).RequireAuthorization().RequireRecentSignIn();
     }
 
     /// <summary>WebAuthn-Antworten ohne die globalen Enum-Konverter lesen (die Fido2-Typen bringen eigene mit).</summary>

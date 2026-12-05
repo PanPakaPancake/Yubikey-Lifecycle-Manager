@@ -2351,6 +2351,12 @@ const en: Record<string, string> = {
   "In Stapel eingetragen": "Added to batch",
   "Diese Personen automatisch in einen Stapel eintragen": "Automatically add these people to a batch",
   "Landet im Stapel „Ersatz-Keys (Erinnerung)“ unter Registrieren → Stapel und erledigt sich je Person, sobald sie einen zweiten Key bekommt.": "Goes into the batch “Spare keys (reminder)” under Register → Batch and is done per person as soon as they get a second key.",
+  "Aktion bestätigen": "Confirm action",
+  "Mit Passkey bestätigen": "Confirm with passkey",
+  "Mit Microsoft bestätigen": "Confirm with Microsoft",
+  "Für diese Aktion ist eine frische Anmeldung nötig, damit eine offen gelassene oder gestohlene Sitzung allein nicht reicht.": "This action needs a fresh sign-in, so that a session left open or stolen is not enough on its own.",
+  "Sie werden zu Microsoft weitergeleitet und kommen danach auf diese Seite zurück. Führen Sie die Aktion dann bitte noch einmal aus.": "You will be redirected to Microsoft and then return to this page. Please run the action again afterwards.",
+  "Bitte stecken Sie Ihren Sicherheitsschlüssel ein und berühren Sie ihn, wenn er blinkt.": "Please plug in your security key and touch it when it blinks.",
 };
 
 export default en;

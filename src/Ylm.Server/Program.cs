@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
@@ -55,6 +56,7 @@ builder.Services.AddDataProtection()
 
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddHttpContextAccessor();
+builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddHttpClient("graph", c => c.Timeout = TimeSpan.FromSeconds(60));
 
 builder.Services.AddSingleton<ISecretStore>(sp => new FileSecretStore(Path.Combine(dataDir, "secrets"), sp.GetRequiredService<IDataProtectionProvider>()));

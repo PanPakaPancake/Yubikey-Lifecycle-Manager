@@ -1121,5 +1121,9 @@
  "Der Stapel ist bereits abgeschlossen oder abgebrochen.": "The batch is already completed or cancelled.",
  "In der Plattform übersprungen": "Skipped in the platform",
  "Ersatz-Keys (Erinnerung)": "Spare keys (reminder)",
- "Personen mit nur einem Key: einen zweiten Key registrieren und getrennt aufbewahren lassen.": "People with only one key: register a second key and have it stored separately."
+ "Personen mit nur einem Key: einen zweiten Key registrieren und getrennt aufbewahren lassen.": "People with only one key: register a second key and have it stored separately.",
+ "Dieses Konto bestätigt mit seiner eigenen Anmeldemethode.": "This account confirms with its own sign-in method.",
+ "Für dieses Konto ist kein Passkey eingerichtet.": "No passkey is set up for this account.",
+ "Dieser Passkey gehört nicht zu Ihrem Konto.": "This passkey does not belong to your account.",
+ "Bitte bestätigen Sie diese Aktion mit einer erneuten Anmeldung.": "Please confirm this action by signing in again."
 }

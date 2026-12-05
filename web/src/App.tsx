@@ -38,6 +38,7 @@ import VersionsPage from './pages/Versions';
 import type { UpdateSummary } from './changelog';
 import { isRegisterPath } from './register';
 import { ChooseTenant, TenantProvider, TenantSwitcher, useTenant } from './tenant';
+import { ReauthDialog } from './reauth';
 import { adoptUserLanguage, tr } from './i18n';
 import { LanguageToggle } from './language';
 
@@ -94,6 +95,7 @@ export default function App() {
       <TenantProvider>
         <Shell can={can} logout={logout} me={me} />
       </TenantProvider>
+      <ReauthDialog loginKind={me.user?.loginKind} />
     </AuthContext.Provider>
   );
 }
