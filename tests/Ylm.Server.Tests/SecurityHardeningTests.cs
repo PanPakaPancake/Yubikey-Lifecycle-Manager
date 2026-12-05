@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using Ylm.Server.Security;
 
@@ -94,5 +96,43 @@ public sealed class SecurityHeaderTests : IDisposable
         req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "ylma_00000000000000000000000000000000_ungueltig");
         var res = await _app.Client().SendAsync(req);
         Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
+    }
+}
+
+public sealed class InactiveAgentTests : IDisposable
+{
+    private readonly TestApp _app = new();
+
+    public void Dispose() => _app.Dispose();
+
+    [Fact]
+    public async Task Agents_without_contact_for_the_configured_days_are_revoked()
+    {
+        _ = _app.Client();
+        using var scope = _app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Ylm.Server.Data.YlmDbContext>();
+        var owner = new Ylm.Server.Data.PlatformUser { Upn = "owner@home.example", DisplayName = "Owner", Role = Ylm.Core.PlatformRole.Owner, AllTenants = true };
+        db.PlatformUsers.Add(owner);
+        var now = DateTimeOffset.UtcNow;
+        var old = new Ylm.Server.Data.Agent { PlatformUserId = owner.Id, MachineName = "ALT-PC", TokenHash = "x", CreatedAt = now.AddDays(-200), LastSeenAt = now.AddDays(-91) };
+        var neverSeen = new Ylm.Server.Data.Agent { PlatformUserId = owner.Id, MachineName = "NIE-PC", TokenHash = "y", CreatedAt = now.AddDays(-120) };
+        var recent = new Ylm.Server.Data.Agent { PlatformUserId = owner.Id, MachineName = "NEU-PC", TokenHash = "z", CreatedAt = now.AddDays(-200), LastSeenAt = now.AddDays(-5) };
+        var connected = new Ylm.Server.Data.Agent { PlatformUserId = owner.Id, MachineName = "ONLINE-PC", TokenHash = "w", CreatedAt = now.AddDays(-200), LastSeenAt = now.AddDays(-150) };
+        db.Agents.AddRange(old, neverSeen, recent, connected);
+        await db.SaveChangesAsync();
+        var registry = scope.ServiceProvider.GetRequiredService<Ylm.Server.Agents.AgentRegistry>();
+        registry.Connected(new Ylm.Server.Agents.ConnectedAgent(connected.Id, owner.Id, "c1", connected.MachineName, null, now));
+        var audit = scope.ServiceProvider.GetRequiredService<Ylm.Server.Audit.AuditService>();
+
+        Assert.Equal(0, await Ylm.Server.Inventory.BackgroundJobs.RevokeInactiveAgentsAsync(db, audit, registry, 0, now, default));
+        var revoked = await Ylm.Server.Inventory.BackgroundJobs.RevokeInactiveAgentsAsync(db, audit, registry, 90, now, default);
+
+        Assert.Equal(2, revoked);
+        await db.Entry(recent).ReloadAsync();
+        Assert.NotNull(old.RevokedAt);
+        Assert.NotNull(neverSeen.RevokedAt);
+        Assert.Null(recent.RevokedAt);
+        Assert.Null(connected.RevokedAt);
+        Assert.Equal(2, await db.AuditEntries.CountAsync(a => a.Action == Ylm.Server.Audit.AuditActions.AgentRevoked));
     }
 }

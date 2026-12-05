@@ -231,6 +231,7 @@ Weitere Einstellungen des Servers über `docker-compose.override.yml` (`services
 |---|---|---|
 | `Ylm__DefaultSyncIntervalMinutes` | 60 | Sync-Intervall für neue Tenants |
 | `Ylm__OffboardingRetentionDays` | 30 | Aufbewahrung nach dem Offboarding |
+| `Ylm__AgentInactiveDays` | 90 | Agents ohne Kontakt seit so vielen Tagen automatisch entkoppeln (z. B. ausgemusterte PCs), 0 = aus |
 | `Ylm__AppCertificateRenewalDays` | 30 | so viele Tage vor dem Ablauf warnen und erneuern |
 | `Ylm__UpdateCheckEnabled` | true | Auf GitHub nach neuen Versionen suchen |
 
