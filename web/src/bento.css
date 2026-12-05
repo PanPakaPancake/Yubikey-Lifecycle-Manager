@@ -429,6 +429,7 @@ select.filter-on { border-color: var(--accent); }
 :root .rem-kpis .kpi:nth-child(2) { --c: #ea580c; --c2: #fbbf24; animation-delay: .05s, 0s; }
 :root .rem-kpis .kpi:nth-child(3) { --c: #6d28d9; --c2: #c026d3; animation-delay: .1s, 0s; }
 :root .rem-kpis .kpi:nth-child(4) { --c: #2563eb; --c2: #38bdf8; animation-delay: .15s, 0s; }
+:root .rem-kpis .kpi:nth-child(5) { --c: #059669; --c2: #34d399; animation-delay: .2s, 0s; }
 .rem-kpis .kpi.rem-off { opacity: .55; }
 .rem-card { padding: 18px 22px; margin-bottom: 16px; scroll-margin-top: 80px; }
 .rem-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px; }

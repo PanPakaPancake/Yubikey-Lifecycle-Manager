@@ -11,6 +11,7 @@ import LoginPage from './pages/Login';
 import SetupPage from './pages/Setup';
 import SetupCallbackPage from './pages/SetupCallback';
 import AccountSetupPage from './pages/AccountSetup';
+import CustodyConfirmPage from './pages/CustodyConfirm';
 import AccountPage from './pages/Account';
 import DashboardPage from './pages/Dashboard';
 import KeysPage from './pages/Keys';
@@ -78,6 +79,8 @@ export default function App() {
   if (!me.setupComplete && location.pathname === '/' && /[?&](code|error)=/.test(location.search) && /[?&]state=/.test(location.search)) return <SetupCallbackPage />;
   if (location.pathname.startsWith('/setup')) return <SetupPage />;
   if (location.pathname.startsWith('/account-setup')) return <AccountSetupPage />;
+  // Bestandsbestätigung per Link für Verwahrer: immer ohne App-Rahmen, auch wenn jemand angemeldet ist.
+  if (location.pathname === '/bestand') return <CustodyConfirmPage />;
   if (!me.authenticated) {
     if (!me.setupComplete && location.pathname !== '/login') return <Navigate to="/setup" replace />;
     return <AuthContext.Provider value={{ me, reload }}><LoginPage setupComplete={me.setupComplete} /></AuthContext.Provider>;

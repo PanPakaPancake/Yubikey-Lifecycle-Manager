@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api, approvalLabels, fmtDate, lockReasons, removalLabels, usageLabels, type AgentInfo, type Approval, type AuditEntry, type CustomField, type Job, type KeyUsage, type Registration, type RemovalAction, type YubiKey } from '../api';
 import { useAuth, useCan } from '../auth';
 import { BreakglassSheetModal } from './BreakglassSheet';
+import { ReplaceKeyModal } from './KeyReplace';
+import { CustodyModal } from './KeyCustody';
 import { Badge, Card, ErrorBox, Field, Info, Modal, PageHeader, Spinner, StatusBadge, useAction, useApi, usePolling } from '../ui';
 import { CustomFieldInput } from './Keys';
 import { useTenant } from '../tenant';
@@ -25,7 +27,7 @@ export default function KeyDetailPage() {
   const { me } = useAuth();
   // Partnerlager: nur globale Felder.
   const { data: fields } = useApi<CustomField[]>(key ? (key.tenantId ? `/api/tenants/${key.tenantId}/fields` : '/api/fields') : null, [key?.id, key?.tenantId]);
-  const [modal, setModal] = useState<'lock' | 'retire' | 'reset' | 'edit' | 'toPartner' | 'assign' | 'delete' | 'sheet' | 'usage' | null>(null);
+  const [modal, setModal] = useState<'lock' | 'retire' | 'reset' | 'edit' | 'toPartner' | 'assign' | 'delete' | 'sheet' | 'usage' | 'replace' | 'custody' | null>(null);
   // Vier-Augen bei Breakglass-Keys: genutzte Freigabe für Sperren/Zurücksetzen, offener Antrag im Dialog.
   const [approvalId, setApprovalId] = useState<string>();
   const [ask, setAsk] = useState<{ action: RemovalAction; registration?: Registration }>();
@@ -64,6 +66,7 @@ export default function KeyDetailPage() {
             && key.registrations.every((r) => r.removedAt) && <button onClick={() => setModal('toPartner')}>{tr("Ins Partnerlager")}</button>}
           {key.usage === 'Breakglass' && <button onClick={() => setModal('sheet')}>{tr("Breakglassliste erstellen")}</button>}
           {key.tenantId && key.status !== 'Retired' && can('RegisterKeys') && <button onClick={() => setModal('usage')}>{tr("Nutzung ändern …")}</button>}
+          {can('LockKeys') && key.nextStates.includes('Locked') && key.usage === 'Personal' && <button className="danger" onClick={() => gate('Lock', (a) => { setApprovalId(a); setModal('replace'); })}>{tr("Verloren oder defekt …")}</button>}
           {can('LockKeys') && key.nextStates.includes('Locked') && <button className="danger" onClick={() => gate('Lock', (a) => { setApprovalId(a); setModal('lock'); })}>{tr("Sperren")}</button>}
           {can('ResetKeys') && key.nextStates.includes('InStock') && key.serialNumber && <button onClick={() => gate('Reset', (a) => { setApprovalId(a); setModal('reset'); })}>{tr("Zurücksetzen …")}</button>}
           {can('RetireKeys') && key.nextStates.includes('Retired') && <button className="danger" onClick={() => setModal('retire')}>{tr("Ausmustern …")}</button>}
@@ -115,6 +118,8 @@ export default function KeyDetailPage() {
               <tr><th>{tr("Firmware")}</th><td><span className="mono">{key.firmwareVersion ?? '–'}</span> {key.identifiedManually && <Badge tone="warn">{tr("manuell erfasst")}</Badge>}</td></tr>
               <tr><th>{tr("AAGUID")}</th><td className="mono small">{key.aaGuid ?? '–'}</td></tr>
               <tr><th>{tr("Nutzung")}</th><td>{usageLabels[key.usage] ?? key.usage}{key.usage !== 'Personal' && <div className="small">{tr("Verwahrer:")} <strong>{key.custodian ?? '–'}</strong></div>}
+                {key.usage !== 'Personal' && key.status === 'Active' && <div className="small">{key.custodianConfirmedAt ? tr("Bestand bestätigt am {d}", { d: fmtDate(key.custodianConfirmedAt, false) }) : tr("Bestand noch nie bestätigt")}
+                  {can('ManageInventory') && <> · <button type="button" className="link" onClick={() => setModal('custody')}>{tr("Bestätigen …")}</button></>}</div>}
                 {usageChange?.approvals.map((a) => <div key={a.id} className="small muted">{tr("Antrag auf „{usage}“: {status}, beantragt von {requestedByName}", { usage: usageLabels[a.usage], status: approvalLabels[a.status], requestedByName: a.requestedByName })}</div>)}</td></tr>
               <tr><th>{tr("PIN-Wechsel erzwungen")}</th><td>{key.pinChangeForced == null ? '–' : key.pinChangeForced ? tr("Ja") : tr("Nein")}</td></tr>
               <tr><th>{tr("Herkunft")}</th><td>{sourceLabels[key.source] ?? key.source}</td></tr>
@@ -142,6 +147,8 @@ export default function KeyDetailPage() {
         </Card>
       )}
       {modal === 'delete' && <DeleteModal keyItem={key} onClose={() => setModal(null)} />}
+      {modal === 'custody' && <CustodyModal keyItem={key} onClose={() => setModal(null)} onChanged={reload} />}
+      {modal === 'replace' && <ReplaceKeyModal keyItem={key} approvalId={approvalId} onClose={() => setModal(null)} onChanged={reload} />}
       {modal === 'lock' && <LockModal keyItem={key} approvalId={approvalId} onClose={() => setModal(null)} onDone={() => { reload(); setModal(null); }} />}
       {modal === 'retire' && <RetireModal keyItem={key} onClose={() => setModal(null)} onDone={() => { reload(); setModal(null); }} />}
       {modal === 'reset' && <ResetModal keyItem={key} approvalId={approvalId} onClose={() => { setModal(null); reload(); }} />}

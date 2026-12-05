@@ -98,8 +98,8 @@ export interface Tenant {
 }
 
 /** Lebenszyklus-Erinnerungen eines Tenants (alle standardmäßig aus). */
-export interface ReminderSettings { unusedKeys: boolean; unusedKeyDays: number; noSpareKey: boolean; leavers: boolean; retiredWithPasskey: boolean; createTodos: boolean }
-export const anyReminder = (r?: ReminderSettings) => !!r && (r.unusedKeys || r.noSpareKey || r.leavers || r.retiredWithPasskey);
+export interface ReminderSettings { unusedKeys: boolean; unusedKeyDays: number; noSpareKey: boolean; leavers: boolean; retiredWithPasskey: boolean; createTodos: boolean; custodianCheck: boolean; custodianCheckDays: number }
+export const anyReminder = (r?: ReminderSettings) => !!r && (r.unusedKeys || r.noSpareKey || r.leavers || r.retiredWithPasskey || r.custodianCheck);
 
 export interface Registration {
   id: string; entraUserId: string; userPrincipalName: string; userDisplayName?: string; entraMethodId: string; displayName?: string;
@@ -115,7 +115,7 @@ export interface YubiKey {
   /** Werte der Zusatzfelder mit „Als Tag zeigen“; nur in der Inventarliste gefüllt. */
   fieldTags?: FieldTag[];
   pinChangeForced?: boolean; createdAt: string; updatedAt: string; statusChangedAt: string; advisories: Advisory[];
-  usage: KeyUsage; custodian?: string | null; identifiedAt?: string | null; identifiedManually?: boolean;
+  usage: KeyUsage; custodian?: string | null; identifiedAt?: string | null; identifiedManually?: boolean; custodianConfirmedAt?: string | null;
   nextStates: KeyStatus[]; registrations: Registration[];
 }
 

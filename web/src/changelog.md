@@ -8,6 +8,9 @@ Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:
 -->
 
 ## 0.14.4 · 2026-12-05
+- Neu: „Verloren oder defekt …“ am persönlichen Key: Ein Assistent sperrt den Key (Passkeys in Entra weg), mustert ihn auf Wunsch gleich aus, erzeugt auf Wunsch einen befristeten Zugriffspass (TAP) für die Person und führt danach direkt zur Registrierung des Ersatz-Keys.
+- Neu: Bestandsbestätigung für geteilte und Breakglass-Keys. Am Key unter „Bestätigen …“ einen Link erzeugen (oder per Mail schicken); der Verwahrer bestätigt ohne Anmeldung, dass der Key noch da ist, oder meldet ihn als fehlend. Ein Admin kann auch selbst bestätigen. Neue Erinnerung „Bestandsbestätigung fällig“ (pro Tenant, z. B. alle 90 Tage) und neue Ereignisse für Webhooks und Mail-Alarme.
+- Neu: Die Rollout Übersicht speichert einmal am Tag den Stand je Tenant und zeigt den Verlauf (Anteil mit Passkey) als Diagramm oder Tabelle. Unter „Exportieren“ gibt es dazu einen PDF-Nachweis mit aktuellem Stand und Verlauf, z. B. für Audits.
 - Verbessert: Neue Reihenfolge im Kundenmenü: Übersicht, Rollout Übersicht, Inventar, Registrieren, Tenant-Einstellungen, Sicherheitshinweise, Audit-Log. „Freigaben“ (nur mit Vier-Augen-Freigabe) und „Erinnerungen“ (nur wenn ein Tenant sie nutzt) stehen zwischen „Registrieren“ und „Tenant-Einstellungen“.
 - Behoben: Auf der Übersicht sitzt der animierte YubiKey samt Leuchten jetzt vollständig und mittig im rechten Bereich der Begrüßungskachel, statt unten rechts abgeschnitten zu sein oder die Abkürzungen zu überdecken. Ist die Kachel zu schmal, wird der Key ausgeblendet. Auch die Symbole in den Kennzahl-Kacheln (Keys aktiv, Im Lager, Sicherheitshinweise) stehen jetzt ganz in der Kachel.
 
