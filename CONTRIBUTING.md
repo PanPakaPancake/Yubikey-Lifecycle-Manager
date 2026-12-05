@@ -43,11 +43,14 @@ A simulated agent (no YubiKey needed) runs with `dotnet run --project src/Ylm.Ag
 ## Tests
 
 ```bash
-cd web && npm run build && cd ..          # type check and build of the web UI
-dotnet build YubikeyLifecycleManager.slnx -c Release
+cd web && npm run lint && npm test && npm run build && cd ..   # linter, unit tests (Vitest), type check and build of the web UI
+dotnet format whitespace YubikeyLifecycleManager.slnx           # formatting per .editorconfig (CI checks it)
+dotnet build YubikeyLifecycleManager.slnx -c Release            # includes the .NET security analyzers (violations are errors)
 YLM_TEST_POSTGRES="Host=localhost;Username=ylm;Password=ylm" \
 dotnet test YubikeyLifecycleManager.slnx -c Release --no-build
 ```
+
+Browser tests (Playwright, including accessibility checks with axe-core) are described in [`tests/e2e/README.md`](tests/e2e/README.md).
 
 The server tests create and drop their own databases on that PostgreSQL instance. They use a simulated YubiKey and a simulated Microsoft Graph, so no tenant is needed. Please add tests for new behavior, especially for anything touching permissions, tenants or the audit log.
 

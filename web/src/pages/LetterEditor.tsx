@@ -259,7 +259,8 @@ export function LetterEditorCard({ tenantId, editable }: { tenantId?: string; ed
       drop === i ? (half ? 'lb-drop-left' : 'lb-drop-top') : '',
       drop === i + 1 && (i === blocks.length - 1 || blocks[i + 1]?.width !== 'half' || !half) ? (half ? 'lb-drop-right' : 'lb-drop-bottom') : ''].filter(Boolean).join(' ');
     return (
-      <div key={b.id} className={cls} draggable={editable} tabIndex={0} role="button"
+      // Gruppe statt Button: der Baustein enthält die Vorschau als sichtbaren Text, der Name sagt nur, welcher Baustein es ist.
+      <div key={b.id} className={cls} draggable={editable} tabIndex={0} role="group" aria-roledescription={tr("Baustein")}
         aria-label={`${t?.label ?? b.type}${hidden ? tr(" (in dieser Variante ausgeblendet)") : ''}`}
         onDragStart={(e) => onDragStartMove(e, b.id)} onDragEnd={endDrag}
         onDragOver={(e) => onDragOverBlock(e, i, half)}

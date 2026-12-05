@@ -8,6 +8,7 @@ Sie laufen in der CI bei jedem Pull Request (Workflow `CI`, Jobs **E2E: Browser-
 | Teil | Wo | Inhalt |
 |---|---|---|
 | Browser gegen Testserver | `tests/e2e/specs/0*.spec.ts` | Anmeldung (Entwicklung und lokales Konto mit Passkey über einen virtuellen FIDO2-Authenticator), Agent koppeln, Key für eine Person registrieren, PIN-Brief (PDF) herunterladen, Inventar, Rollout-Übersicht, alle Hauptseiten ohne JavaScript- oder CSP-Fehler |
+| Barrierefreiheit | `tests/e2e/specs/04-barrierefreiheit.spec.ts` | axe-core prüft Anmeldeseite und Hauptseiten nach WCAG 2.1 A/AA; schwere Verstöße (serious, critical) lassen den Test scheitern, leichtere stehen als Anhang im Bericht |
 | Browser gegen Docker-Stack | `tests/e2e/specs/docker.smoke.spec.ts` | Das in diesem Lauf gebaute Image: Gesundheitsprüfung, Sicherheits-Header, Setup-Assistent bei frischer Installation, Hauptseiten |
 | Windows-Agent | `tests/agent-smoke/Test-AgentSmoke.ps1` | MSI still installieren, Dienst läuft, Tray-App startet und stürzt nicht ab, Koppeln des Dienstes über HTTPS (wie aus der Tray-App), Agent meldet sich am Server, Deinstallation |
 

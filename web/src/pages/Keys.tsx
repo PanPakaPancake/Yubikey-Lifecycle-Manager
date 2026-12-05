@@ -85,7 +85,8 @@ export default function KeysPage({ partner }: { partner?: boolean }) {
     setParams(next);
   };
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
-  useEffect(() => { setSelected(new Set()); }, [qs.toString()]);
+  const query = qs.toString();
+  useEffect(() => { setSelected(new Set()); }, [query]);
   const selectedKeys = data?.items.filter((k) => selected.has(k.id)) ?? [];
   const allOnPage = !!data && data.items.length > 0 && data.items.every((k) => selected.has(k.id));
   const toggle = (id: string, on: boolean) => setSelected((cur) => { const n = new Set(cur); if (on) n.add(id); else n.delete(id); return n; });

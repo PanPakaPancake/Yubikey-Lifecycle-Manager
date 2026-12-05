@@ -11,7 +11,7 @@ RUN npm run build -- --outDir /out/wwwroot --emptyOutDir
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG VERSION=0.1.0-dev
 WORKDIR /src
-COPY Directory.Build.props Directory.Packages.props ./
+COPY Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/Ylm.Contracts/Ylm.Contracts.csproj src/Ylm.Contracts/
 COPY src/Ylm.Core/Ylm.Core.csproj src/Ylm.Core/
 COPY src/Ylm.Server/Ylm.Server.csproj src/Ylm.Server/
