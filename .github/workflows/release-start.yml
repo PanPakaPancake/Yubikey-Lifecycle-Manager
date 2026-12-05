@@ -1,0 +1,96 @@
+name: Release erstellen
+
+# Neue Version per Knopf veröffentlichen, ohne Git auf dem eigenen PC:
+# GitHub → Actions → „Release erstellen“ → „Run workflow“ (Branch main).
+#
+# Nimmt die oberste Version aus web/src/changelog.md (Abschnitt "## <Version> · <Datum>") oder die eingegebene,
+# prüft, dass es den Tag noch nicht gibt und die CI für den aktuellen Stand von main grün ist, setzt den Tag
+# v<Version> und startet damit den Workflow „Release“ (MSI, Signierung, Images, GitHub-Release).
+# Der Release-Lauf erscheint danach als eigener Eintrag unter Actions → Release.
+#
+# Ein von Hand gepushter Tag (git push origin vX.Y.Z) funktioniert weiterhin.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version (leer = oberste Version im Changelog), z. B. 0.14.4
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+  checks: read
+
+concurrency:
+  group: release-start
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Prüfen, Tag setzen, Release starten
+    runs-on: ubuntu-latest
+    steps:
+      - name: Nur von main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Bitte „Release erstellen“ auf dem Branch main starten (gestartet auf ${GITHUB_REF})."
+          exit 1
+      - uses: actions/checkout@v4
+      - name: Version bestimmen
+        id: v
+        env:
+          INPUT: ${{ inputs.version }}
+        run: |
+          top=$(awk '/^## [0-9]/{ split($2, a, " "); print a[1]; exit }' web/src/changelog.md)
+          version="${INPUT#v}"
+          version="${version:-$top}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::„$version“ ist keine Version wie 1.2.3."; exit 1
+          fi
+          # Ohne Abschnitt im Changelog fielen die Release-Notizen (und „Was ist neu“ in der App) auf GitHub-Automatik zurück.
+          if ! grep -qE "^## ${version//./\\.} · " web/src/changelog.md; then
+            echo "::error::web/src/changelog.md hat keinen Abschnitt „## $version · <Datum>“. Bitte zuerst ergänzen."; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version (oberste im Changelog: $top)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Tag noch frei
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Den Tag $TAG gibt es schon. Für eine neue Version zuerst einen neuen Abschnitt im Changelog anlegen."; exit 1
+          fi
+      - name: CI für diesen Stand grün
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Dieselben Checks wie im Pull Request. Läuft die CI noch, bitte warten und erneut starten.
+        run: |
+          required=("Backend, Tests und Web" "Docker-Images und Installation" "Agent, Tray-App und MSI" "E2E: Browser-Tests" "E2E: Windows-Agent")
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" --jq '.check_runs[] | "\(.name)\t\(.status)\t\(.conclusion)"')
+          failed=0
+          for name in "${required[@]}"; do
+            line=$(printf '%s\n' "$runs" | awk -F'\t' -v n="$name" '$1 == n' | head -n1)
+            status=$(cut -f2 <<<"$line"); conclusion=$(cut -f3 <<<"$line")
+            if [ "$conclusion" = "success" ]; then echo "ok: $name"; continue; fi
+            echo "::error::Check „$name“ für ${GITHUB_SHA:0:7}: ${status:-fehlt} ${conclusion}"; failed=1
+          done
+          exit $failed
+      - name: Tag setzen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null
+          echo "Tag $TAG auf ${GITHUB_SHA:0:7} gesetzt." >> "$GITHUB_STEP_SUMMARY"
+      # Ein mit dem GITHUB_TOKEN gesetzter Tag löst keine Workflows aus; deshalb den Release-Workflow für den Tag
+      # ausdrücklich starten. Er läuft dann genau wie nach einem von Hand gepushten Tag (github.ref = refs/tags/vX).
+      - name: Release-Workflow starten
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/dispatches" -f ref="$TAG" >/dev/null
+          echo "Release-Workflow für $TAG gestartet: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/release.yml" >> "$GITHUB_STEP_SUMMARY"
