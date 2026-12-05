@@ -31,9 +31,9 @@ export default function BatchesPage() {
       {!tenantId && <ChooseTenant purpose={tr("Für Stapel")} />}
       {tenantId && (
         <div className="toolbar">
-          <div className="tabs" role="tablist">
-            <button className={!requestsOnly ? 'selected' : ''} onClick={() => setParams({}, { replace: true })}>{tr("Alle Stapel")}</button>
-            <button className={requestsOnly ? 'selected' : ''} onClick={() => setParams({ requests: '1' }, { replace: true })}>
+          <div className="tabs" role="tablist" aria-label={tr("Ansicht")}>
+            <button role="tab" aria-selected={!requestsOnly} className={!requestsOnly ? 'selected' : ''} onClick={() => setParams({}, { replace: true })}>{tr("Alle Stapel")}</button>
+            <button role="tab" aria-selected={requestsOnly} className={requestsOnly ? 'selected' : ''} onClick={() => setParams({ requests: '1' }, { replace: true })}>
               {tr("Anfragen")}{openRequests > 0 && <> <Badge tone="warn">{openRequests}</Badge></>}
             </button>
           </div>

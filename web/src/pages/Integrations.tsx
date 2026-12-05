@@ -16,10 +16,10 @@ export default function IntegrationsPage() {
   return (
     <>
       <PageHeader title={tr("Benachrichtigungen")} subtitle={tr("Partnerebene: festlegen, welche Ereignisse per Webhook oder Mail gemeldet werden, und regelmäßige Berichte verschicken.")} />
-      <div className="tabs" role="tablist">
-        <button className={tab === 'webhooks' ? 'selected' : ''} onClick={() => set('webhooks')}>{tr("Webhooks")}</button>
-        <button className={tab === 'alerts' ? 'selected' : ''} onClick={() => set('alerts')}>{tr("Mail-Alarme")}</button>
-        <button className={tab === 'mail' ? 'selected' : ''} onClick={() => set('mail')}>{tr("Mail-Berichte")}</button>
+      <div className="tabs" role="tablist" aria-label={tr("Bereiche")}>
+        <button role="tab" aria-selected={tab === 'webhooks'} className={tab === 'webhooks' ? 'selected' : ''} onClick={() => set('webhooks')}>{tr("Webhooks")}</button>
+        <button role="tab" aria-selected={tab === 'alerts'} className={tab === 'alerts' ? 'selected' : ''} onClick={() => set('alerts')}>{tr("Mail-Alarme")}</button>
+        <button role="tab" aria-selected={tab === 'mail'} className={tab === 'mail' ? 'selected' : ''} onClick={() => set('mail')}>{tr("Mail-Berichte")}</button>
       </div>
       {tab === 'webhooks' && <Webhooks key="webhook" channel="Webhook" />}
       {tab === 'alerts' && <Webhooks key="mail" channel="Mail" />}

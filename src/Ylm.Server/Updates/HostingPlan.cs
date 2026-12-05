@@ -117,75 +117,75 @@ public static partial class HostingPlan
         switch (r.Mode)
         {
             case HostingMode.Https:
-            {
-                var domain = NormalizeHost(r.Domain) ?? throw ApiException.BadRequest("invalid_domain", L.T("Bitte einen gültigen DNS-Namen angeben, z. B. ylm.firma.de."));
-                var httpsPort = Port(r.HttpsPort ?? 443, "HTTPS-Port");
-                var httpPort = Port(r.HttpPort ?? 80, "HTTP-Port");
-                if (httpsPort == httpPort) throw ApiException.BadRequest("invalid_port", L.T("HTTP- und HTTPS-Port müssen verschieden sein."));
-                url = "https://" + domain + (httpsPort == 443 ? "" : ":" + httpsPort);
-
-                var aliases = (r.Aliases ?? "").Split([' ', ',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Select(a => NormalizeHost(a) ?? throw ApiException.BadRequest("invalid_alias", L.F($"Ungültiger weiterer Name: {a}"))).ToList();
-                var oldDomain = current.Env.GetValueOrDefault("YLM_DOMAIN");
-                if (r.KeepOldAddress && !string.IsNullOrEmpty(oldDomain) && !string.Equals(oldDomain, domain, StringComparison.OrdinalIgnoreCase))
-                    aliases.Add(oldDomain.ToLowerInvariant());
-                aliases = aliases.Where(a => a != domain).Distinct().ToList();
-
-                env["COMPOSE_PROFILES"] = "https";
-                env["YLM_DOMAIN"] = domain;
-                env["YLM_DOMAIN_ALIASES"] = aliases.Count == 0 ? null : string.Join(" ", aliases);
-                env["YLM_HTTPS_PORT"] = httpsPort == 443 ? null : httpsPort.ToString();
-                env["YLM_HTTP_PORT"] = httpPort == 80 ? null : httpPort.ToString();
-                if (r.HttpsBind is not null)
-                    env["YLM_HTTPS_BIND"] = string.IsNullOrWhiteSpace(r.HttpsBind) ? null : BindAddress(r.HttpsBind);
-                else if (domain == "localhost")
-                    env["YLM_HTTPS_BIND"] = "127.0.0.1"; // nur dieser PC: Caddy nicht im Netz anbieten
-                else if (current.Env.GetValueOrDefault("YLM_HTTPS_BIND") == "127.0.0.1" && current.Env.GetValueOrDefault("YLM_DOMAIN") == "localhost")
-                    env["YLM_HTTPS_BIND"] = null; // von localhost auf einen echten Namen: wieder im Netz erreichbar
-
-                if (domain == "localhost" && r.Tls is HostingTls.LetsEncrypt or HostingTls.LetsEncryptDns)
-                    throw ApiException.BadRequest("acme_localhost", L.T("Für localhost stellt Let's Encrypt kein Zertifikat aus. Bitte die interne Zertifizierungsstelle wählen."));
-                var email = string.IsNullOrWhiteSpace(r.AcmeEmail) ? null : r.AcmeEmail.Trim();
-                if (email is not null && !EmailRegex().IsMatch(email)) throw ApiException.BadRequest("invalid_email", L.T("Bitte eine gültige E-Mail-Adresse für Let's Encrypt angeben."));
-                env["YLM_ACME_EMAIL"] = email;
-                switch (r.Tls)
                 {
-                    case HostingTls.Internal:
-                        env["YLM_CADDY_TLS"] = "tls internal"; env["YLM_MODE"] = "internal"; break;
-                    case HostingTls.Own:
-                        OwnCertificate(current, r, domain, aliases, files);
-                        env["YLM_CADDY_TLS"] = "tls /certs/ylm.crt /certs/ylm.key"; env["YLM_MODE"] = "cert"; break;
-                    case HostingTls.LetsEncrypt:
-                        if (httpPort != 80)
-                            throw ApiException.BadRequest("acme_port", L.T("Let's Encrypt ohne DNS-Prüfung braucht Port 80 aus dem Internet. Bei anderen Ports bitte „Let's Encrypt per DNS“ wählen."));
-                        env["YLM_CADDY_TLS"] = email is null ? "" : "tls " + email; env["YLM_MODE"] = "https"; break;
-                    case HostingTls.LetsEncryptDns:
-                        Dns(current, r, env);
-                        env["YLM_MODE"] = "https"; break;
-                    default:
-                        throw ApiException.BadRequest("invalid_tls", L.T("Unbekannte Zertifikatsart."));
+                    var domain = NormalizeHost(r.Domain) ?? throw ApiException.BadRequest("invalid_domain", L.T("Bitte einen gültigen DNS-Namen angeben, z. B. ylm.firma.de."));
+                    var httpsPort = Port(r.HttpsPort ?? 443, "HTTPS-Port");
+                    var httpPort = Port(r.HttpPort ?? 80, "HTTP-Port");
+                    if (httpsPort == httpPort) throw ApiException.BadRequest("invalid_port", L.T("HTTP- und HTTPS-Port müssen verschieden sein."));
+                    url = "https://" + domain + (httpsPort == 443 ? "" : ":" + httpsPort);
+
+                    var aliases = (r.Aliases ?? "").Split([' ', ',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Select(a => NormalizeHost(a) ?? throw ApiException.BadRequest("invalid_alias", L.F($"Ungültiger weiterer Name: {a}"))).ToList();
+                    var oldDomain = current.Env.GetValueOrDefault("YLM_DOMAIN");
+                    if (r.KeepOldAddress && !string.IsNullOrEmpty(oldDomain) && !string.Equals(oldDomain, domain, StringComparison.OrdinalIgnoreCase))
+                        aliases.Add(oldDomain.ToLowerInvariant());
+                    aliases = aliases.Where(a => a != domain).Distinct().ToList();
+
+                    env["COMPOSE_PROFILES"] = "https";
+                    env["YLM_DOMAIN"] = domain;
+                    env["YLM_DOMAIN_ALIASES"] = aliases.Count == 0 ? null : string.Join(" ", aliases);
+                    env["YLM_HTTPS_PORT"] = httpsPort == 443 ? null : httpsPort.ToString();
+                    env["YLM_HTTP_PORT"] = httpPort == 80 ? null : httpPort.ToString();
+                    if (r.HttpsBind is not null)
+                        env["YLM_HTTPS_BIND"] = string.IsNullOrWhiteSpace(r.HttpsBind) ? null : BindAddress(r.HttpsBind);
+                    else if (domain == "localhost")
+                        env["YLM_HTTPS_BIND"] = "127.0.0.1"; // nur dieser PC: Caddy nicht im Netz anbieten
+                    else if (current.Env.GetValueOrDefault("YLM_HTTPS_BIND") == "127.0.0.1" && current.Env.GetValueOrDefault("YLM_DOMAIN") == "localhost")
+                        env["YLM_HTTPS_BIND"] = null; // von localhost auf einen echten Namen: wieder im Netz erreichbar
+
+                    if (domain == "localhost" && r.Tls is HostingTls.LetsEncrypt or HostingTls.LetsEncryptDns)
+                        throw ApiException.BadRequest("acme_localhost", L.T("Für localhost stellt Let's Encrypt kein Zertifikat aus. Bitte die interne Zertifizierungsstelle wählen."));
+                    var email = string.IsNullOrWhiteSpace(r.AcmeEmail) ? null : r.AcmeEmail.Trim();
+                    if (email is not null && !EmailRegex().IsMatch(email)) throw ApiException.BadRequest("invalid_email", L.T("Bitte eine gültige E-Mail-Adresse für Let's Encrypt angeben."));
+                    env["YLM_ACME_EMAIL"] = email;
+                    switch (r.Tls)
+                    {
+                        case HostingTls.Internal:
+                            env["YLM_CADDY_TLS"] = "tls internal"; env["YLM_MODE"] = "internal"; break;
+                        case HostingTls.Own:
+                            OwnCertificate(current, r, domain, aliases, files);
+                            env["YLM_CADDY_TLS"] = "tls /certs/ylm.crt /certs/ylm.key"; env["YLM_MODE"] = "cert"; break;
+                        case HostingTls.LetsEncrypt:
+                            if (httpPort != 80)
+                                throw ApiException.BadRequest("acme_port", L.T("Let's Encrypt ohne DNS-Prüfung braucht Port 80 aus dem Internet. Bei anderen Ports bitte „Let's Encrypt per DNS“ wählen."));
+                            env["YLM_CADDY_TLS"] = email is null ? "" : "tls " + email; env["YLM_MODE"] = "https"; break;
+                        case HostingTls.LetsEncryptDns:
+                            Dns(current, r, env);
+                            env["YLM_MODE"] = "https"; break;
+                        default:
+                            throw ApiException.BadRequest("invalid_tls", L.T("Unbekannte Zertifikatsart."));
+                    }
+                    break;
                 }
-                break;
-            }
             case HostingMode.Proxy:
-            {
-                if (!Uri.TryCreate(r.PublicUrl?.Trim(), UriKind.Absolute, out var u) || u.Scheme != "https" || NormalizeHost(u.Host) is null || u.AbsolutePath != "/")
-                    throw ApiException.BadRequest("invalid_url", L.T("Bitte die Adresse mit https:// angeben, ohne Pfad, z. B. https://ylm.firma.de."));
-                url = u.GetLeftPart(UriPartial.Authority);
-                env["COMPOSE_PROFILES"] = "";
-                env["YLM_BIND"] = BindAddress(r.BindAddress ?? "127.0.0.1") + ":" + Port(r.Port ?? 8080, L.T("Port"));
-                env["YLM_MODE"] = "proxy";
-                break;
-            }
+                {
+                    if (!Uri.TryCreate(r.PublicUrl?.Trim(), UriKind.Absolute, out var u) || u.Scheme != "https" || NormalizeHost(u.Host) is null || u.AbsolutePath != "/")
+                        throw ApiException.BadRequest("invalid_url", L.T("Bitte die Adresse mit https:// angeben, ohne Pfad, z. B. https://ylm.firma.de."));
+                    url = u.GetLeftPart(UriPartial.Authority);
+                    env["COMPOSE_PROFILES"] = "";
+                    env["YLM_BIND"] = BindAddress(r.BindAddress ?? "127.0.0.1") + ":" + Port(r.Port ?? 8080, L.T("Port"));
+                    env["YLM_MODE"] = "proxy";
+                    break;
+                }
             case HostingMode.Local:
-            {
-                var port = Port(r.Port ?? 8080, L.T("Port"));
-                url = "http://localhost:" + port;
-                env["COMPOSE_PROFILES"] = "";
-                env["YLM_BIND"] = "127.0.0.1:" + port;
-                env["YLM_MODE"] = "local";
-                break;
-            }
+                {
+                    var port = Port(r.Port ?? 8080, L.T("Port"));
+                    url = "http://localhost:" + port;
+                    env["COMPOSE_PROFILES"] = "";
+                    env["YLM_BIND"] = "127.0.0.1:" + port;
+                    env["YLM_MODE"] = "local";
+                    break;
+                }
             default:
                 throw ApiException.BadRequest("invalid_mode", L.T("Unbekannte Betriebsart."));
         }
@@ -230,9 +230,15 @@ public static partial class HostingPlan
 
     private static string Label(string field) => field switch
     {
-        "token" => "API-Token", "keyId" => L.T("Schlüssel-ID bzw. Client-ID"), "secret" => L.T("Geheimnis bzw. Passwort"), "region" => L.T("Region"),
-        "azureTenant" => L.T("Tenant-ID"), "azureSubscription" => L.T("Subscription-ID"), "azureResourceGroup" => L.T("Ressourcengruppe"),
-        "netcupCustomer" => L.T("Kundennummer"), _ => field,
+        "token" => "API-Token",
+        "keyId" => L.T("Schlüssel-ID bzw. Client-ID"),
+        "secret" => L.T("Geheimnis bzw. Passwort"),
+        "region" => L.T("Region"),
+        "azureTenant" => L.T("Tenant-ID"),
+        "azureSubscription" => L.T("Subscription-ID"),
+        "azureResourceGroup" => L.T("Ressourcengruppe"),
+        "netcupCustomer" => L.T("Kundennummer"),
+        _ => field,
     };
 
     private static void OwnCertificate(HostingCurrent current, HostingRequest r, string domain, List<string> aliases, Dictionary<string, string> files)

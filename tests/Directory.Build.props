@@ -1,0 +1,8 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <!-- Tests und Testserver: keine Sicherheitsregeln (einfache HttpClients, SQL für Testdatenbanken, Zufallsdaten). -->
+    <AnalysisModeSecurity>Default</AnalysisModeSecurity>
+    <WarningsAsErrors />
+  </PropertyGroup>
+</Project>

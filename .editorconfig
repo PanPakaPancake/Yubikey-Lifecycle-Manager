@@ -1,0 +1,39 @@
+# Einheitliche Formatierung für alle Editoren und `dotnet format` (CI prüft Leerraum, siehe .github/workflows/ci.yml).
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{ts,tsx,js,mjs,json,css,md,yml,yaml,html}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{ps1,psm1,psd1,wxs,cmd,bat}]
+end_of_line = crlf
+
+[*.cs]
+csharp_new_line_before_open_brace = all
+csharp_prefer_braces = when_multiline:silent
+dotnet_sort_system_directives_first = true
+# Kurze Objekt-Initialisierer dürfen auf einer Zeile bleiben (Stil des Projekts).
+csharp_new_line_before_members_in_object_initializers = false
+csharp_new_line_before_members_in_anonymous_types = false
+csharp_new_line_between_query_expression_clauses = false
+csharp_preserve_single_line_blocks = true
+csharp_preserve_single_line_statements = true
+
+# Von EF Core erzeugte Migrationen nicht umformatieren.
+[src/Ylm.Server/Data/Migrations/*.cs]
+generated_code = true
+
+# Demo-Daten: Zufallszahlen müssen hier nicht kryptografisch sicher sein. (Tests: tests/Directory.Build.props)
+[src/Ylm.Server/Demo/*.cs]
+dotnet_diagnostic.CA5394.severity = none
+

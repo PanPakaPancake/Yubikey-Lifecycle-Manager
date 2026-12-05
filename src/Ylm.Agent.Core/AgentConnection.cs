@@ -350,7 +350,10 @@ public sealed class AgentConnection : IAsyncDisposable, IOperationPrompts
         {
             _settings = _store.Change(old => _store.WithToken(old with
             {
-                ServerUrl = uri.GetLeftPart(UriPartial.Authority), AgentId = pairing.AgentId, PairedUser = pairing.UserDisplayName, InstanceName = pairing.InstanceName,
+                ServerUrl = uri.GetLeftPart(UriPartial.Authority),
+                AgentId = pairing.AgentId,
+                PairedUser = pairing.UserDisplayName,
+                InstanceName = pairing.InstanceName,
             }, pairing.AgentToken));
         }
         catch (Exception ex)

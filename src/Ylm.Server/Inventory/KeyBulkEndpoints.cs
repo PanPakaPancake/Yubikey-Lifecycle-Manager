@@ -82,55 +82,55 @@ public static class KeyBulkEndpoints
         switch (body.Action)
         {
             case BulkAction.Delete:
-            {
-                var user = await cu.RequireKeyAccessAsync(key.TenantId, Permission.ManageInventory);
-                await DeleteAsync(key, user, db, audit);
-                break;
-            }
-            case BulkAction.Update:
-            {
-                var user = await cu.RequireKeyAccessAsync(key.TenantId, Permission.ManageInventory);
-                var before = new { key.Tags, key.CustomFields };
-                var tags = key.Tags.Concat(body.AddTags ?? [])
-                    .Where(t => !(body.RemoveTags ?? []).Contains(t, StringComparer.OrdinalIgnoreCase));
-                var newTags = Tags.Normalize(tags).ToList();
-                var fields = key.CustomFields;
-                if (body.CustomFields is { Count: > 0 })
                 {
-                    var merged = new Dictionary<string, string?>(key.CustomFields, StringComparer.OrdinalIgnoreCase);
-                    foreach (var (k, v) in body.CustomFields) merged[k] = v;
-                    fields = await keys.ValidateFieldsAsync(key.TenantId, merged, key.CustomFields);
+                    var user = await cu.RequireKeyAccessAsync(key.TenantId, Permission.ManageInventory);
+                    await DeleteAsync(key, user, db, audit);
+                    break;
                 }
-                key.Tags = newTags;
-                key.CustomFields = fields;
-                key.UpdatedAt = DateTimeOffset.UtcNow;
-                audit.Add(AuditService.User(user), AuditActions.KeyUpdated, key.TenantId, key.Id, key.SerialNumber?.ToString(), new { before, after = new { key.Tags, key.CustomFields }, bulk = true });
-                await db.SaveChangesAsync();
-                break;
-            }
+            case BulkAction.Update:
+                {
+                    var user = await cu.RequireKeyAccessAsync(key.TenantId, Permission.ManageInventory);
+                    var before = new { key.Tags, key.CustomFields };
+                    var tags = key.Tags.Concat(body.AddTags ?? [])
+                        .Where(t => !(body.RemoveTags ?? []).Contains(t, StringComparer.OrdinalIgnoreCase));
+                    var newTags = Tags.Normalize(tags).ToList();
+                    var fields = key.CustomFields;
+                    if (body.CustomFields is { Count: > 0 })
+                    {
+                        var merged = new Dictionary<string, string?>(key.CustomFields, StringComparer.OrdinalIgnoreCase);
+                        foreach (var (k, v) in body.CustomFields) merged[k] = v;
+                        fields = await keys.ValidateFieldsAsync(key.TenantId, merged, key.CustomFields);
+                    }
+                    key.Tags = newTags;
+                    key.CustomFields = fields;
+                    key.UpdatedAt = DateTimeOffset.UtcNow;
+                    audit.Add(AuditService.User(user), AuditActions.KeyUpdated, key.TenantId, key.Id, key.SerialNumber?.ToString(), new { before, after = new { key.Tags, key.CustomFields }, bulk = true });
+                    await db.SaveChangesAsync();
+                    break;
+                }
             case BulkAction.Assign:
-            {
-                await cu.RequireAsync(Permission.ManagePartnerStock);
-                var user = await cu.RequireTenantAsync(body.TenantId!.Value, Permission.ManageInventory);
-                await keys.AssignToTenantAsync(key, body.TenantId.Value, AuditService.User(user));
-                break;
-            }
+                {
+                    await cu.RequireAsync(Permission.ManagePartnerStock);
+                    var user = await cu.RequireTenantAsync(body.TenantId!.Value, Permission.ManageInventory);
+                    await keys.AssignToTenantAsync(key, body.TenantId.Value, AuditService.User(user));
+                    break;
+                }
             case BulkAction.ToPartnerStock:
-            {
-                if (key.TenantId is null) throw ApiException.Conflict("already_partner_stock", L.T("Liegt bereits im Partnerlager."));
-                await cu.RequireTenantAsync(key.TenantId.Value, Permission.ManageInventory);
-                var user = await cu.RequireAsync(Permission.ManagePartnerStock);
-                await keys.MoveToPartnerStockAsync(key, AuditService.User(user));
-                break;
-            }
+                {
+                    if (key.TenantId is null) throw ApiException.Conflict("already_partner_stock", L.T("Liegt bereits im Partnerlager."));
+                    await cu.RequireTenantAsync(key.TenantId.Value, Permission.ManageInventory);
+                    var user = await cu.RequireAsync(Permission.ManagePartnerStock);
+                    await keys.MoveToPartnerStockAsync(key, AuditService.User(user));
+                    break;
+                }
             case BulkAction.Retire:
-            {
-                var user = await cu.RequireKeyAccessAsync(key.TenantId, Permission.RetireKeys);
-                var toPartner = body.ToPartnerStock && key.TenantId is not null;
-                if (toPartner) await cu.RequireAsync(Permission.ManagePartnerStock);
-                await keys.RetireAsync(key, body.Note, AuditService.User(user), toPartner);
-                break;
-            }
+                {
+                    var user = await cu.RequireKeyAccessAsync(key.TenantId, Permission.RetireKeys);
+                    var toPartner = body.ToPartnerStock && key.TenantId is not null;
+                    if (toPartner) await cu.RequireAsync(Permission.ManagePartnerStock);
+                    await keys.RetireAsync(key, body.Note, AuditService.User(user), toPartner);
+                    break;
+                }
         }
     }
 }
