@@ -18,6 +18,8 @@ public static class YlmClaims
     public const string AgentId = "ylm_agent";
     /// <summary>One claim per right of the API key (see ApiScopes), e.g. inventory.read.</summary>
     public const string ApiKeyScope = "ylm_api_scope";
+    /// <summary>Zeitpunkt der letzten Anmeldung (Unix-Sekunden), für die erneute Bestätigung vor kritischen Aktionen.</summary>
+    public const string AuthTime = "ylm_auth_time";
 }
 
 /// <summary>The signed-in platform user, loaded fresh from the database on each request.</summary>

@@ -34,6 +34,18 @@ public sealed class YlmOptions
     /// <summary>Days tenant data is kept after offboarding before it is deleted.</summary>
     public int OffboardingRetentionDays { get; set; } = 30;
 
+    /// <summary>
+    /// Agents ohne Kontakt seit so vielen Tagen werden automatisch entkoppelt (Token gesperrt), z. B. ausgemusterte
+    /// Admin-PCs. 0 = aus (Ylm__AgentInactiveDays).
+    /// </summary>
+    public int AgentInactiveDays { get; set; } = 90;
+
+    /// <summary>
+    /// Kritische Aktionen (Benutzer, Rollen, API-Schlüssel, Anmeldeverfahren …) verlangen eine Anmeldung, die höchstens
+    /// so viele Minuten zurückliegt; sonst fragt die Oberfläche erneut nach Passkey bzw. Microsoft-Anmeldung. 0 = aus.
+    /// </summary>
+    public int RecentSignInMinutes { get; set; } = 15;
+
     /// <summary>Extra YubiKey AAGUIDs to treat as YubiKeys in tenant checks.</summary>
     public string[] AdditionalYubiKeyAaguids { get; set; } = [];
 

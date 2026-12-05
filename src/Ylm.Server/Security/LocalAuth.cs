@@ -177,6 +177,61 @@ public sealed class LocalAuthService(
         return user;
     }
 
+    // ---------- Erneute Bestätigung (Step-up) ----------
+
+    /// <summary>Passkey-Abfrage nur für die Passkeys des angemeldeten Benutzers (erneute Bestätigung vor kritischen Aktionen).</summary>
+    public async Task<Challenge> ReauthOptionsAsync(PlatformUser user)
+    {
+        if (user.LoginKind != UserLoginKind.Local)
+            throw ApiException.BadRequest("wrong_kind", L.T("Dieses Konto bestätigt mit seiner eigenen Anmeldemethode."));
+        var credentials = await db.UserPasskeys.Where(p => p.PlatformUserId == user.Id).Select(p => p.CredentialId).ToListAsync();
+        if (credentials.Count == 0) throw ApiException.BadRequest("no_passkey", L.T("Für dieses Konto ist kein Passkey eingerichtet."));
+        var fido = await CreateFido2Async();
+        var opts = fido.GetAssertionOptions(new GetAssertionOptionsParams
+        {
+            AllowedCredentials = credentials.Select(id => new PublicKeyCredentialDescriptor(id)).ToList(),
+            UserVerification = UserVerificationRequirement.Required,
+        });
+        var json = opts.ToJson();
+        return new Challenge(Remember("reauth", json, user.Id), Element(json));
+    }
+
+    public async Task CompleteReauthAsync(PlatformUser user, string requestId, AuthenticatorAssertionRawResponse response, CancellationToken ct = default)
+    {
+        var ceremony = Take(requestId, "reauth");
+        if (ceremony.UserId != user.Id) throw ApiException.BadRequest("expired", L.T("Die Anfrage ist abgelaufen. Bitte noch einmal versuchen."));
+        var credentialId = response.RawId;
+        var passkey = await db.UserPasskeys.FirstOrDefaultAsync(p => p.CredentialId == credentialId && p.PlatformUserId == user.Id, ct);
+        if (passkey is null)
+        {
+            await DenyAsync("passkey_unknown", user.Upn, L.T("Dieser Passkey gehört nicht zu Ihrem Konto."));
+            return;
+        }
+        var fido = await CreateFido2Async();
+        VerifyAssertionResult result;
+        try
+        {
+            result = await fido.MakeAssertionAsync(new MakeAssertionParams
+            {
+                AssertionResponse = response,
+                OriginalOptions = AssertionOptions.FromJson(ceremony.OptionsJson),
+                StoredPublicKey = passkey.PublicKey,
+                StoredSignatureCounter = (uint)passkey.SignCount,
+                IsUserHandleOwnerOfCredentialIdCallback = (args, _) =>
+                    Task.FromResult(args.UserHandle is null || args.UserHandle.Length == 0
+                                    || (user.WebAuthnUserHandle is { } h && args.UserHandle.AsSpan().SequenceEqual(h))),
+            }, ct);
+        }
+        catch (Fido2VerificationException e)
+        {
+            await DenyAsync("passkey_invalid", user.Upn, L.F($"Der Passkey konnte nicht geprüft werden: {e.Message}"));
+            return;
+        }
+        passkey.SignCount = result.SignCount;
+        passkey.LastUsedAt = DateTimeOffset.UtcNow;
+        await SignInAsync(user, "reauth");
+    }
+
     // ---------- Notfallkonto ----------
 
     public async Task<PlatformUser> EmergencyLoginAsync(string upn, string password, string code)
@@ -285,7 +340,9 @@ public sealed class LocalAuthService(
         user.LastLoginAt = DateTimeOffset.UtcNow;
         audit.Add(AuditService.User(user), AuditActions.Login, details: new { method });
         await db.SaveChangesAsync();
-        await http.HttpContext!.SignInAsync(AuthSchemes.Cookie, PlatformSignIn.BuildPrincipal(user, method switch { "emergency" => "Emergency", "recovery" => "Recovery", _ => "Passkey" }));
+        // Erneute Bestätigung behält die Anmeldeart der Sitzung bei (Passkey); nur der Zeitpunkt wird frisch.
+        await http.HttpContext!.SignInAsync(AuthSchemes.Cookie, PlatformSignIn.BuildPrincipal(user, method switch { "emergency" => "Emergency", "recovery" => "Recovery", _ => "Passkey" },
+            http.HttpContext.RequestServices.GetService<TimeProvider>()));
     }
 
     private async Task<PlatformUser> DenyAsync(string code, string? upn, string message)
