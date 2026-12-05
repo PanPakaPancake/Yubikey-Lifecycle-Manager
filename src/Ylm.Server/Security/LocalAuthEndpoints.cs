@@ -165,7 +165,7 @@ public static class LocalAuthEndpoints
             await cu.RequireAsync(Permission.ManageSettings);
             var s = await db.Installation.AsNoTracking().FirstAsync();
             return Results.Ok(new { s.EntraSsoEnabled, entraConfigured = s.ClientId is not null, homeTenantId = s.HomeTenantId });
-        });
+        }).RequireAuthorization();
         app.MapPut("/api/platform/login", async (LoginSettingsRequest body, CurrentUser cu, YlmDbContext db, AuditService audit) =>
         {
             var actor = await cu.RequireAsync(Permission.ManageSettings);
@@ -180,7 +180,7 @@ public static class LocalAuthEndpoints
             s.EntraSsoEnabled = body.EntraSsoEnabled;
             await db.SaveChangesAsync();
             return Results.Ok(new { s.EntraSsoEnabled, entraConfigured = s.ClientId is not null, homeTenantId = s.HomeTenantId });
-        });
+        }).RequireAuthorization();
     }
 
     /// <summary>WebAuthn-Antworten ohne die globalen Enum-Konverter lesen (die Fido2-Typen bringen eigene mit).</summary>
