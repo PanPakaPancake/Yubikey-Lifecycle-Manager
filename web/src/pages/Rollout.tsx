@@ -9,6 +9,7 @@ import { ChooseTenant, useTenant } from '../tenant';
 import { Badge, CountUp, Donut, download, Empty, ErrorBox, LiveSearchInput, MenuButton, Modal, PageHeader, Spinner, useAction, useApi } from '../ui';
 import '../passkey.css';
 import '../rollout.css';
+import { RolloutHistory } from './RolloutHistory';
 import { locale, tr } from '../i18n';
 
 // Passkey-Rollout: Wer hat schon einen Passkey, wer nur klassische MFA, wer gar nichts – und direkt handeln (TAP, Methoden entfernen).
@@ -145,6 +146,7 @@ function Rollout({ tenantId, tenantName }: { tenantId: string; tenantName: strin
           {can('ReadReports') && <MenuButton label={tr("Exportieren")} items={[
             { label: tr("Liste (Excel)"), hint: tr("Mit den aktuellen Filtern (Stand, Zielgruppe)"), icon: 'users', onClick: () => download(exportUrl('xlsx')) },
             { label: tr("Liste (CSV)"), hint: tr("Für andere Programme"), icon: 'download', onClick: () => download(exportUrl('csv')) },
+            { label: tr("Nachweis (PDF)"), hint: tr("Aktueller Stand und Verlauf der letzten 12 Monate"), icon: 'shield', onClick: () => download(`/api/tenants/${tenantId}/rollout/report.pdf?days=365`) },
           ]} />}
         </>} />
       <ErrorBox error={error} />
@@ -197,6 +199,8 @@ function Rollout({ tenantId, tenantName }: { tenantId: string; tenantName: strin
               </div>
             </div>
           )}
+
+          {can('ReadReports') && <RolloutHistory tenantId={tenantId} />}
 
           <div className="ro-grid">
             <section className="card ro-methods">

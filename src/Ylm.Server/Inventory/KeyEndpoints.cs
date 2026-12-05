@@ -49,6 +49,7 @@ public static class KeyEndpoints
         k.Custodian,
         k.IdentifiedAt,
         k.IdentifiedManually,
+        k.CustodianConfirmedAt,
         k.Tags,
         k.CustomFields,
         FieldTags = fieldSpecs is null ? [] : Ylm.Core.FieldTags.For(fieldSpecs, k.CustomFields),

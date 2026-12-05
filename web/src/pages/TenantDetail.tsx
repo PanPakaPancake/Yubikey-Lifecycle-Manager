@@ -123,7 +123,7 @@ function SettingsCard({ tenant, onSaved }: { tenant: Tenant; onSaved: (t: Tenant
   const [fourEyesRemoval, setFourEyesRemoval] = useState(tenant.requireBreakglassRemovalApproval ?? true);
   const [protectAdmins, setProtectAdmins] = useState(tenant.protectAdmins ?? true);
   const [protectedGroups, setProtectedGroups] = useState<GroupRef[]>(tenant.protectedGroups ?? []);
-  const [reminders, setReminders] = useState<ReminderSettings>(tenant.reminders ?? { unusedKeys: false, unusedKeyDays: 180, noSpareKey: false, leavers: false, retiredWithPasskey: false, createTodos: false });
+  const [reminders, setReminders] = useState<ReminderSettings>(tenant.reminders ?? { unusedKeys: false, unusedKeyDays: 180, noSpareKey: false, leavers: false, retiredWithPasskey: false, createTodos: false, custodianCheck: false, custodianCheckDays: 90 });
   const { busy, error, run } = useAction();
   const [saved, setSaved] = useState(false);
   const toast = useToast();
@@ -186,7 +186,7 @@ function SettingsCard({ tenant, onSaved }: { tenant: Tenant; onSaved: (t: Tenant
 /** Optionale Lebenszyklus-Erinnerungen: jede einzeln, alle standardmäßig aus. */
 function ReminderFields({ value, editable, onChange }: { value: ReminderSettings; editable: boolean; onChange: (r: ReminderSettings) => void }) {
   const set = (patch: Partial<ReminderSettings>) => onChange({ ...value, ...patch });
-  const row = (key: 'unusedKeys' | 'noSpareKey' | 'leavers' | 'retiredWithPasskey', label: string, hint: string, extra?: ReactNode) => (
+  const row = (key: 'unusedKeys' | 'noSpareKey' | 'leavers' | 'retiredWithPasskey' | 'custodianCheck', label: string, hint: string, extra?: ReactNode) => (
     <label className="check" style={{ marginBottom: 8 }}>
       <input type="checkbox" checked={value[key]} disabled={!editable} onChange={(e) => set({ [key]: e.target.checked })} />
       <span>{label}{extra}<br /><span className="small muted">{hint}</span></span>
@@ -208,6 +208,9 @@ function ReminderFields({ value, editable, onChange }: { value: ReminderSettings
       )}
       {row('leavers', tr("Ausgeschiedene Personen mit aktivem Key"), tr("Konto in Entra deaktiviert oder gelöscht, der Key gilt aber noch als ausgegeben. Dann Key zurückholen, zurücksetzen oder ausmustern."))}
       {row('retiredWithPasskey', tr("Gesperrte oder ausgemusterte Keys mit Passkey in Entra"), tr("Der Key ist bei uns gesperrt bzw. ausgemustert, in Entra ist sein Passkey aber noch angemeldet und funktioniert."))}
+      {row('custodianCheck', tr("Bestandsbestätigung geteilter und Breakglass-Keys"), tr("Der Verwahrer soll regelmäßig bestätigen, dass der Key noch da ist (per Link ohne Anmeldung oder durch einen Admin). Fällig wird ein Key, wenn die letzte Bestätigung zu lange zurückliegt."),
+        value.custodianCheck && <> {tr("alle")} <input type="number" min={7} max={730} value={value.custodianCheckDays} disabled={!editable} style={{ width: 80, display: 'inline-block', margin: '0 4px' }}
+          onChange={(e) => set({ custodianCheckDays: Number(e.target.value) })} /> {tr("Tage")}</>)}
     </div>
   );
 }

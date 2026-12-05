@@ -20,7 +20,7 @@ public sealed record ReminderFinding(
     DateTimeOffset? FirstSeenAt, bool Dismissed, string? DismissedByName, DateTimeOffset? DismissedAt, string? DismissNote, Guid? BatchId);
 
 /// <summary>Einstellungen der Erinnerungen eines Tenants (für Übersicht und Seite).</summary>
-public sealed record ReminderTenantSettings(Guid TenantId, string TenantName, bool UnusedKeys, int UnusedKeyDays, bool NoSpareKey, bool Leavers, bool RetiredWithPasskey, bool CreateTodos);
+public sealed record ReminderTenantSettings(Guid TenantId, string TenantName, bool UnusedKeys, int UnusedKeyDays, bool NoSpareKey, bool Leavers, bool RetiredWithPasskey, bool CreateTodos, bool CustodianCheck = false, int CustodianCheckDays = 90);
 
 public sealed record ReminderCount(string Kind, int Count);
 
@@ -45,6 +45,7 @@ public sealed class ReminderService(YlmDbContext db, AuditService audit)
         ReminderKind.UnusedKey => AuditActions.ReminderUnusedKeys,
         ReminderKind.NoSpareKey => AuditActions.ReminderNoSpareKey,
         ReminderKind.Leaver => AuditActions.ReminderLeavers,
+        ReminderKind.CustodianCheck => AuditActions.ReminderCustodianCheck,
         _ => AuditActions.ReminderRetiredWithPasskey,
     };
 
@@ -53,11 +54,12 @@ public sealed class ReminderService(YlmDbContext db, AuditService audit)
         ReminderKind.UnusedKey => t.RemindUnusedKeys,
         ReminderKind.NoSpareKey => t.RemindNoSpareKey,
         ReminderKind.Leaver => t.RemindLeavers,
+        ReminderKind.CustodianCheck => t.RemindCustodianCheck,
         _ => t.RemindRetiredWithPasskey,
     };
 
     public static ReminderTenantSettings SettingsOf(Tenant t) =>
-        new(t.Id, t.DisplayName, t.RemindUnusedKeys, t.UnusedKeyDays, t.RemindNoSpareKey, t.RemindLeavers, t.RemindRetiredWithPasskey, t.ReminderCreateTodos);
+        new(t.Id, t.DisplayName, t.RemindUnusedKeys, t.UnusedKeyDays, t.RemindNoSpareKey, t.RemindLeavers, t.RemindRetiredWithPasskey, t.ReminderCreateTodos, t.RemindCustodianCheck, t.CustodianCheckDays);
 
     /// <summary>Berechnet die Erinnerungen der Tenants (nur eingeschaltete Arten), mit Stand des Ausblendens.</summary>
     public async Task<ReminderOverview> BuildAsync(IReadOnlyList<Guid> tenantIds, bool includeDismissed = false, DateTimeOffset? now = null, CancellationToken ct = default)
@@ -86,7 +88,7 @@ public sealed class ReminderService(YlmDbContext db, AuditService audit)
             .Where(k => k.TenantId != null && ids.Contains(k.TenantId.Value) && k.Status != KeyStatus.InStock)
             .Select(k => new
             {
-                k.Id, k.SerialNumber, k.Model, k.Status, k.Usage, k.StatusChangedAt, TenantId = k.TenantId!.Value,
+                k.Id, k.SerialNumber, k.Model, k.Status, k.Usage, k.StatusChangedAt, k.Custodian, k.CustodianConfirmedAt, TenantId = k.TenantId!.Value,
                 Regs = k.Registrations.Select(r => new { r.Id, r.EntraUserId, r.UserPrincipalName, r.UserDisplayName, r.RegisteredAt, r.LastUsedAt, r.UserAccountEnabled, r.RemovedAt }).ToList(),
             }).ToListAsync(ct);
         var withoutUsage = 0;
@@ -163,6 +165,20 @@ public sealed class ReminderService(YlmDbContext db, AuditService audit)
                         k.StatusChangedAt, (k.Status == KeyStatus.Locked ? "Gesperrt" : "Ausgemustert") + $", aber {active.Count} Passkey(s) in Entra noch angemeldet"));
                 }
             }
+
+            if (t.RemindCustodianCheck)
+            {
+                var limit = now.AddDays(-Math.Max(1, t.CustodianCheckDays));
+                foreach (var k in tk.Where(k => k.Status == KeyStatus.Active && k.Usage != KeyUsage.Personal))
+                {
+                    // Bezug: letzte Bestätigung, sonst die Ausgabe (erste Registrierung) bzw. der letzte Statuswechsel.
+                    var since = k.CustodianConfirmedAt ?? k.Regs.Select(r => (DateTimeOffset?)r.RegisteredAt).Min() ?? k.StatusChangedAt;
+                    if (since >= limit) continue;
+                    var days = (int)(now - since).TotalDays;
+                    result.Add(F(ReminderKind.CustodianCheck, k.Id.ToString(), k.Id, k.SerialNumber, k.Model, k.Status, k.Usage, null, k.Custodian, k.Custodian,
+                        since, k.CustodianConfirmedAt is null ? $"Noch nie bestätigt (ausgegeben vor {days} Tagen)" : $"Zuletzt vor {days} Tagen bestätigt"));
+                }
+            }
         }
         return (result, withoutUsage);
     }
@@ -217,7 +233,7 @@ public sealed class ReminderService(YlmDbContext db, AuditService audit)
             {
                 count = list.Count,
                 total = findings.Count(f => f.Kind == group.Key.ToString()),
-                days = group.Key == ReminderKind.UnusedKey ? tenant.UnusedKeyDays : (int?)null,
+                days = group.Key == ReminderKind.UnusedKey ? tenant.UnusedKeyDays : group.Key == ReminderKind.CustodianCheck ? tenant.CustodianCheckDays : (int?)null,
                 // Höchstens 25 Einträge, damit Webhook und Mail lesbar bleiben; der Rest steht unter „Erinnerungen“.
                 items = list.Take(25).Select(f => new { serialNumber = f.SerialNumber, model = f.Model, userPrincipalName = f.UserPrincipalName, userDisplayName = f.UserDisplayName, since = f.Since, detail = f.Detail }),
             });
