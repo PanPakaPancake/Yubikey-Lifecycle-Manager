@@ -1,5 +1,7 @@
 # Testanleitung V1: Praxistest mit echtem Tenant und echtem YubiKey
 
+> **Archiv:** Diese Anleitung stammt aus der Zeit vor Version 0.4 und wird nicht mehr vollständig gepflegt. Für eine neue Installation gilt die [Installationsanleitung](../INSTALLATION.md), für den Betrieb [BETRIEB.md](../BETRIEB.md). Als Prüfliste für einen Praxistest mit echtem Tenant und YubiKey ist sie weiterhin nützlich.
+
 Diese Anleitung führt Schritt für Schritt durch einen kompletten Praxistest mit einem Test-Tenant und echten YubiKeys, z. B. vor dem ersten produktiven Einsatz. Geprüft werden:
 
 1. Server per Docker Compose starten
@@ -54,7 +56,7 @@ Getestet wird das neueste Release. Die Version steht nach der Installation unter
 | Aufwand | gering, kein DNS; das Zertifikat erzeugt das Skript selbst | DNS-Eintrag, Ports 80/443; HTTPS richtet das Skript mit Caddy ein |
 | Entspricht Produktion | nein | ja |
 
-Variante A läuft unter `https://localhost` mit einer internen Zertifizierungsstelle; deren Stammzertifikat trägt das Skript nach einer UAC-Abfrage in Windows ein. Port 8080 ist nur der interne Server-Port ohne HTTPS und nicht die Adresse für Browser und Agent. Für andere Adressen als `localhost` ist HTTPS Pflicht. Alle Varianten sind in [BETRIEB.md](BETRIEB.md#1-server-installieren) beschrieben.
+Variante A läuft unter `https://localhost` mit einer internen Zertifizierungsstelle; deren Stammzertifikat trägt das Skript nach einer UAC-Abfrage in Windows ein. Port 8080 ist nur der interne Server-Port ohne HTTPS und nicht die Adresse für Browser und Agent. Für andere Adressen als `localhost` ist HTTPS Pflicht. Alle Varianten sind in [BETRIEB.md](../BETRIEB.md#1-server-installieren) beschrieben.
 
 ### 1.1 Installationsskript ausführen
 
@@ -91,7 +93,7 @@ docker compose exec backup sh /backup.sh now
 docker compose exec backup sh /backup.sh list
 ```
 
-**Erwartet:** Eine Datei `ylm-JJJJMMTT-HHMMSS.tar.gz.enc` im Ordner `backups` (verschlüsselt mit `BACKUP_PASSPHRASE` aus `.env`; ohne Passphrase `.tar.gz`). Wiederherstellen und Umzug beschreibt [BETRIEB.md 1.6 und 1.7](BETRIEB.md#16-datensicherung-und-wiederherstellung).
+**Erwartet:** Eine Datei `ylm-JJJJMMTT-HHMMSS.tar.gz.enc` im Ordner `backups` (verschlüsselt mit `BACKUP_PASSPHRASE` aus `.env`; ohne Passphrase `.tar.gz`). Wiederherstellen und Umzug beschreibt [BETRIEB.md 1.6 und 1.7](../BETRIEB.md#16-datensicherung-und-wiederherstellung).
 
 ---
 
@@ -244,7 +246,7 @@ Alternativ selbst bauen (Windows, .NET 10 SDK): `pwsh installer/build.ps1`, Erge
 
 ### 4.2 Installieren
 
-Doppelklick auf das MSI. Solange die Signierung nicht eingerichtet ist ([SIGNIERUNG.md](SIGNIERUNG.md)), ist das MSI nicht signiert; SmartScreen warnt dann („Weitere Informationen“ → „Trotzdem ausführen“). Die UAC-Abfrage bestätigen. Im letzten Dialog „Tray-App jetzt starten“ angehakt lassen.
+Doppelklick auf das MSI. Solange die Signierung nicht eingerichtet ist ([SIGNIERUNG.md](../SIGNIERUNG.md)), ist das MSI nicht signiert; SmartScreen warnt dann („Weitere Informationen“ → „Trotzdem ausführen“). Die UAC-Abfrage bestätigen. Im letzten Dialog „Tray-App jetzt starten“ angehakt lassen.
 
 Wenn die Installation scheitert, bitte mit Protokoll wiederholen:
 
