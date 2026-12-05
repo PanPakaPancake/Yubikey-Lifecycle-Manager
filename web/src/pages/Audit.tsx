@@ -7,6 +7,8 @@ import { useToast } from '../feedback';
 import { useTenant } from '../tenant';
 import { tr } from '../i18n';
 
+type VerifyResult = { valid: boolean; checkedEntries: number; brokenAt?: number; anchorValid?: boolean | null; lastAnchorAt?: string | null };
+
 /** Einträge des gewählten Tenants oder (ohne Auswahl) alle Einträge inkl. plattformweiter Ereignisse. */
 export default function AuditPage() {
   const { me } = useAuth();
@@ -16,7 +18,9 @@ export default function AuditPage() {
   const [action, setAction] = useState('');
   const [q, setQ] = useState('');
   const [older, setOlder] = useState<AuditEntry[]>([]);
-  const [verify, setVerify] = useState<{ valid: boolean; checkedEntries: number; brokenAt?: number }>();
+  const [verify, setVerify] = useState<VerifyResult>();
+  const [anchorSeq, setAnchorSeq] = useState('');
+  const [anchorHash, setAnchorHash] = useState('');
   const act = useAction();
   const toast = useToast();
 
@@ -36,10 +40,12 @@ export default function AuditPage() {
     setOlder((o) => [...o, ...more]);
   });
   const resetFilters = (fn: () => void) => { setOlder([]); fn(); };
-  const doVerify = () => act.run(async () => {
-    const r = await api.get<{ valid: boolean; checkedEntries: number; brokenAt?: number }>('/api/audit/verify');
+  const doVerify = (withAnchor = false) => act.run(async () => {
+    const p = new URLSearchParams();
+    if (withAnchor) { p.set('anchorSequence', anchorSeq.trim().replace(/^#/, '')); p.set('anchorHash', anchorHash.trim()); }
+    const r = await api.get<VerifyResult>('/api/audit/verify' + (withAnchor ? '?' + p.toString() : ''));
     setVerify(r);
-    if (r.valid) toast.ok(tr("Die Kette ist intakt ({checkedEntries} Einträge geprüft).", { checkedEntries: r.checkedEntries }));
+    if (r.valid && r.anchorValid !== false) toast.ok(tr("Die Kette ist intakt ({checkedEntries} Einträge geprüft).", { checkedEntries: r.checkedEntries }));
   });
   const exportQs = tenantId ? '?tenantId=' + tenantId : '';
 
@@ -49,12 +55,25 @@ export default function AuditPage() {
         title={tr("Audit-Log")}
         subtitle={tr("Jede Aktion wird unveränderbar protokolliert (Hash-Kette).")}
         actions={<>
-          {me.user?.allTenants && <button disabled={act.busy} onClick={doVerify}>{tr("Integrität prüfen")}</button>}
+          {me.user?.allTenants && <button disabled={act.busy} onClick={() => doVerify()}>{tr("Integrität prüfen")}</button>}
           <button onClick={() => download('/api/audit/export.csv' + exportQs)}>{tr("Export (CSV)")}</button>
         </>}
       />
       {verify && !verify.valid && (
         <Info tone="error">{tr("Die Kette ist ab Eintrag {brokenAt} verändert worden! ({checkedEntries} Einträge geprüft)", { brokenAt: verify.brokenAt, checkedEntries: verify.checkedEntries })}</Info>)}
+      {verify?.anchorValid === false && (
+        <Info tone="error">{tr("Der Anker passt nicht: Eintrag {sequence} hat heute einen anderen Hash als im aufbewahrten Anker oder fehlt. Das Audit-Log wurde nachträglich umgeschrieben.", { sequence: anchorSeq.trim() })}</Info>)}
+      {verify?.anchorValid === true && verify.valid && <Info tone="ok">{tr("Der Anker passt: Eintrag {sequence} ist unverändert.", { sequence: anchorSeq.trim() })}</Info>}
+      {me.user?.allTenants && (
+        <details className="small" style={{ marginBottom: 12 }}>
+          <summary>{tr("Mit einem Anker von außen prüfen")}</summary>
+          <p className="muted">{tr("Die Prüfung oben erkennt Änderungen an einzelnen Einträgen. Wer Zugriff auf die Datenbank hat, könnte die ganze Kette aber neu berechnen. Dagegen hilft ein Anker: Einmal täglich hält die Plattform Nummer und Hash des letzten Eintrags fest und schickt sie als Ereignis „Audit-Log-Anker“ an Webhooks oder Mail-Alarme. Einen dort aufbewahrten Anker hier eintragen: Passt er nicht mehr, wurde das Log umgeschrieben.")}{verify?.lastAnchorAt && <> {tr("Letzter Anker: {at}.", { at: fmtDate(verify.lastAnchorAt) })}</>}</p>
+          <div className="toolbar">
+            <input value={anchorSeq} onChange={(e) => setAnchorSeq(e.target.value)} placeholder={tr("Eintrag (sequence)")} aria-label={tr("Eintrag (sequence)")} inputMode="numeric" style={{ width: 160 }} />
+            <input value={anchorHash} onChange={(e) => setAnchorHash(e.target.value)} placeholder={tr("Hash")} aria-label={tr("Hash")} style={{ flex: 1, minWidth: 240 }} />
+            <button disabled={act.busy || !/^#?\d+$/.test(anchorSeq.trim()) || anchorHash.trim().length < 16} onClick={() => doVerify(true)}>{tr("Anker prüfen")}</button>
+          </div>
+        </details>)}
       <div className="toolbar">
         <select value={action} onChange={(e) => resetFilters(() => setAction(e.target.value))} aria-label={tr("Aktion")}>
           <option value="">{tr("Alle Aktionen")}</option>
@@ -70,6 +89,7 @@ export default function AuditPage() {
           <option value="apikey.">{tr("API-Schlüssel")}</option>
           <option value="export.">{tr("Exporte")}</option>
           <option value="setup.">{tr("Einrichtung")}</option>
+          <option value="audit.">{tr("Audit-Log-Anker")}</option>
         </select>
         <LiveSearchInput value={q} onSearch={(v) => resetFilters(() => setQ(v))} placeholder={tr("Person oder Ziel …")} busy={loading} />
       </div>
