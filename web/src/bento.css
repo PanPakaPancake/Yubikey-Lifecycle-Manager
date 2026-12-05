@@ -61,11 +61,19 @@
   :root .card-firmware { grid-area: firmware; } :root .card-tenants { grid-area: tenants; }
 }
 :root .dash-hero {
-  display: flex; flex-direction: column; justify-content: space-between; gap: 10px; position: relative; overflow: hidden; padding: 26px 28px; border-radius: 28px; min-height: 250px;
-  background: radial-gradient(260px 200px at 85% 85%, rgba(245, 158, 11, .35), transparent 70%), linear-gradient(135deg, #ede9fe, #fce7f3 60%, #fef3c7);
+  display: flex; align-items: center; gap: 16px; position: relative; overflow: hidden; padding: 26px 28px; border-radius: 28px; min-height: 250px; container-type: inline-size;
+  background: linear-gradient(135deg, #ede9fe, #fce7f3 60%, #fef3c7);
   color: #1e1b2e; animation: bento-pop .6s var(--spring) both;
 }
-:root .dash-hero-art { position: absolute; right: -10px; bottom: 6px; }
+:root .dash-hero-text { flex: 1 1 auto; min-width: 0; position: relative; z-index: 1; }
+/* Key samt Leuchten als eigene Spalte, mittig im rechten Bereich (nicht mehr am Rand abgeschnitten) */
+:root .dash-hero-art { flex: 0 0 clamp(130px, 34%, 260px); align-self: stretch; position: relative; display: grid; place-items: center; padding: 18px 6px; }
+:root .dash-hero-art::before { content: ""; position: absolute; left: 50%; top: 50%; width: 125%; aspect-ratio: 1.3; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(245, 158, 11, .38), transparent); pointer-events: none; }
+:root .dash-hero-art .pk-float { position: relative; display: block; width: 100%; }
+:root .dash-hero-art svg { display: block; width: 100%; height: auto; }
+/* Zu schmale Kachel: Text hat Vorrang, Key ausblenden statt überlappen */
+@container (max-width: 440px) { :root .dash-hero-art { display: none; } }
 :root .dash-eyebrow { display: inline-block; align-self: flex-start; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, .7); font-weight: 700; font-size: .8rem; }
 :root .dash-hero-title { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; max-width: 16ch; }
 :root .dash-hero-title b { background: linear-gradient(90deg, var(--c-violet), var(--c-pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -84,8 +92,8 @@
 :root .kpi .label, :root .kpi .sub { color: rgba(255, 255, 255, .85); }
 :root .kpi .value, :root .kpi .value.tone-text-warn { color: #fff; font-size: 2.6rem; font-weight: 800; }
 :root .kpi-coverage .value { font-size: 3.4rem; }
-:root .kpi-ico { display: grid; position: absolute; right: -14px; bottom: -18px; opacity: .22; transform: rotate(-12deg); transition: transform .5s var(--spring), opacity .3s; }
-:root .kpi-ico .icon { width: 96px; height: 96px; stroke-width: 1.4; }
+:root .kpi-ico { display: grid; position: absolute; right: 16px; bottom: 14px; opacity: .22; transform: rotate(-12deg); transition: transform .5s var(--spring), opacity .3s; }
+:root .kpi-ico .icon { width: 76px; height: 76px; stroke-width: 1.4; }
 :root .kpi-coverage .kpi-ico { display: none; }
 :root .kpi-link:hover { transform: translateY(-4px) rotate(-.6deg); box-shadow: 0 20px 36px -14px color-mix(in srgb, var(--c) 90%, transparent); border: 0; }
 :root .kpi-link:hover .kpi-ico { transform: rotate(0) scale(1.08); opacity: .32; }
@@ -168,7 +176,7 @@
 
 /* Einstieg: Lagebild mit Scan-Linie */
 [data-dark] .dash-hero { color: var(--ink); border: 1px solid rgba(167, 139, 250, .3);
-  background: radial-gradient(300px 220px at 85% 90%, rgba(251, 191, 36, .16), transparent 70%), radial-gradient(420px 260px at 0% 0%, rgba(167, 139, 250, .28), transparent 70%), linear-gradient(135deg, #0e1426, #0b111e);
+  background: radial-gradient(420px 260px at 0% 0%, rgba(167, 139, 250, .28), transparent 70%), linear-gradient(135deg, #0e1426, #0b111e);
   box-shadow: 0 0 34px -10px rgba(167, 139, 250, .55); }
 [data-dark] .dash-hero::after { content: ""; position: absolute; top: 0; bottom: 0; width: 140px; left: -160px; background: linear-gradient(90deg, transparent, rgba(34, 211, 238, .14), transparent); animation: kr-scan 5s ease-in-out infinite; pointer-events: none; }
 [data-dark] .dash-eyebrow { background: rgba(52, 211, 153, .1); color: var(--ok); font-family: var(--mono); text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; display: inline-flex; align-items: center; gap: 8px; }
@@ -177,6 +185,7 @@
 [data-dark] .dash-hero-sub { color: var(--muted); }
 [data-dark] .dash-hero-meter { background: rgba(148, 163, 184, .12); }
 [data-dark] .dash-hero-meter > span { background: linear-gradient(90deg, #a78bfa, #22d3ee); box-shadow: 0 0 14px rgba(34, 211, 238, .7); }
+[data-dark] .dash-hero-art::before { background: radial-gradient(closest-side, rgba(251, 191, 36, .2), transparent); }
 [data-dark] .dash-hero-art .pk-float { filter: drop-shadow(0 0 26px rgba(167, 139, 250, .45)); }
 
 /* Kennzahl-Kacheln als Neon: dunkler Grund, Farbe im Rand, Leuchten und Wert */
@@ -254,7 +263,6 @@
 :root .dash-hero-meter { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--line) 80%, transparent); overflow: hidden; margin-top: 16px; max-width: 420px; }
 :root .dash-hero-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); animation: dp-grow 1.1s cubic-bezier(.2,.8,.2,1) both .2s; transform-origin: left; }
 @keyframes dp-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-:root .dash-hero-art { display: grid; place-items: center; }
 @media (prefers-reduced-motion: reduce) { :root * { animation-duration: .001ms !important; animation-iteration-count: 1 !important; } }
 @media (max-width: 900px) {
   :root .dash-hero { grid-template-columns: 1fr !important; padding: 20px !important; min-height: 0 !important; }
