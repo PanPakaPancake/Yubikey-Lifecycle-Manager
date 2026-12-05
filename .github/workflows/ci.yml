@@ -63,7 +63,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Shell-Skripte (shellcheck)
-        run: shellcheck install.sh && shellcheck -s sh deploy/backup.sh
+        run: shellcheck install.sh && shellcheck -s sh deploy/backup.sh && shellcheck -s sh deploy/offsite.sh
+      - name: Updater (Sicherung und Rollback beim Update)
+        run: python3 -m unittest discover -s tests/updater -v
       - name: Compose-Datei (lokal und mit HTTPS-Profil)
         run: |
           cp .env.example .env
@@ -102,6 +104,10 @@ jobs:
           docker compose exec -T backup sh /backup.sh restore "$(ls backups | head -n1)"
           docker compose start server
           docker compose ps
+          # Externe Kopie der Sicherungen gegen ein lokales rclone-Ziel.
+          mkdir -p "$RUNNER_TEMP/offsite" && printf '[ziel]\ntype = local\n' > rclone/rclone.conf
+          docker compose run --rm -T -e BACKUP_REMOTE=ziel:/ziel -v "$RUNNER_TEMP/offsite:/ziel" backup-offsite now
+          ls "$RUNNER_TEMP/offsite" | grep -q '^ylm-'
 
   installer-ps1:
     name: install.ps1 (Syntax)

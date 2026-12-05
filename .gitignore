@@ -17,3 +17,4 @@ agent-package/version.txt
 backups/
 docker-compose.override.yml
 __pycache__/
+rclone/

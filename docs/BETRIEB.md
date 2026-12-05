@@ -177,7 +177,21 @@ docker compose start server
 
 Auf einem neuen Server mit anderer Passphrase die alte mitgeben: `docker compose exec -e BACKUP_PASSPHRASE='…' backup sh /backup.sh restore DATEI`. Von Hand entschlüsseln: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in DATEI.enc -out DATEI.tar.gz`. Ältere, unverschlüsselte Sicherungen lassen sich weiter einspielen.
 
-Eine Sicherung von einem anderen Rechner vorher nach `backups/` kopieren. Kopie außer Haus, z. B. per Cron auf einem anderen Rechner: `rsync -a root@ylm-server:/opt/ylm/backups/ /srv/ylm-backups/`.
+Eine Sicherung von einem anderen Rechner vorher nach `backups/` kopieren.
+
+**Kopie außer Haus (empfohlen):** Liegen die Sicherungen nur auf dem Server, sind sie mit ihm weg. Der Dienst `backup-offsite` kopiert jede neue Sicherung per [rclone](https://rclone.org/overview/) an ein externes Ziel, z. B. S3 (auch MinIO, Wasabi, Hetzner Object Storage), Azure Blob Storage, eine SMB-Freigabe, SFTP oder WebDAV/Nextcloud. Er ist aus, solange `BACKUP_REMOTE` leer ist.
+
+1. Ziel einmalig einrichten (fragt Typ, Adresse und Zugangsdaten ab und speichert sie in `rclone/rclone.conf`, nur für root lesbar halten):
+   ```bash
+   docker compose run --rm backup-offsite config
+   docker compose run --rm backup-offsite lsd NAME:     # Verbindung testen
+   ```
+2. In `.env` das Ziel eintragen, z. B. `BACKUP_REMOTE=s3:firma-backups/ylm`, dann `docker compose up -d`.
+3. Prüfen: `docker compose exec backup-offsite sh /offsite.sh now` kopiert sofort, `… sh /offsite.sh list` zeigt die Sicherungen am Ziel, `docker compose logs backup-offsite` das Protokoll.
+
+Der Dienst prüft alle 60 Minuten (`BACKUP_OFFSITE_INTERVAL`), kopiert nur fertige Sicherungen und überschreibt oder löscht am Ziel nichts. Mit `BACKUP_REMOTE_KEEP_DAYS` löscht er dort Sicherungen, die älter sind. Besser ist eine Aufbewahrungsregel am Ziel selbst (z. B. S3 Object Lock oder unveränderlicher Azure-Speicher), dann kann auch ein Angreifer mit Zugriff auf den Server die Kopien nicht löschen. Die Zugangsdaten für das Ziel sollten nur Schreiben erlauben, nicht Löschen. Weil die Archive mit `BACKUP_PASSPHRASE` verschlüsselt sind, sieht der Speicheranbieter keine Inhalte.
+
+Alternativen ohne rclone: `BACKUP_DIR` auf eine eingebundene Netzwerkfreigabe legen (z. B. per `/etc/fstab` gemountetes SMB/NFS), oder von einem anderen Rechner per Cron abholen: `rsync -a root@ylm-server:/opt/ylm/backups/ /srv/ylm-backups/`. Bei Installationen vor Version 0.14.4 kommt der Dienst erst mit dem erneuten Lauf des Installationsskripts dazu (Abschnitt 1.9, Installationsdateien auffrischen).
 
 ### 1.6a App-Zertifikat
 
@@ -220,6 +234,9 @@ In `.env`:
 | `YLM_VERSION` | `latest` | Version des Server-Images festhalten |
 | `BACKUP_TIME`, `BACKUP_KEEP_DAYS`, `BACKUP_DIR` | `02:30`, `14`, `./backups` | Datensicherung (`BACKUP_TIME=off` schaltet sie ab) |
 | `BACKUP_PASSPHRASE` | vom Skript erzeugt | verschlüsselt die Sicherungen; leer = unverschlüsselt |
+| `BACKUP_REMOTE`, `BACKUP_REMOTE_KEEP_DAYS`, `BACKUP_OFFSITE_INTERVAL` | leer, `0`, `60` | externe Kopie der Sicherungen per rclone (Abschnitt 1.6); `0` = am Ziel nichts löschen |
+| `YLM_UPDATE_BACKUP` | `on` | vor jedem Update per Klick sichern und bei einem Fehlstart zurückrollen (Abschnitt 1.9); `off` = ohne Sicherung |
+| `YLM_METRICS_TOKEN` | leer | schaltet `/metrics` (Prometheus) ein, Abschnitt 1.9a |
 | `YLM_CERT_AUTO_RENEW` | `true` | App-Zertifikat selbst erneuern (sonst nur warnen) |
 | `YLM_REQUIRE_PHISHING_RESISTANT` | `false` | zusätzlich die Anmeldemethode der Admins prüfen. Standard aus: das regelt der Tenant-Betreiber in Entra (Bedingter Zugriff, Authentifizierungsstärke „Phishing-resistente MFA“) |
 | `YLM_ACCEPTED_AMR` | `fido` | bei eingeschalteter Prüfung akzeptierte Anmeldemethoden laut Microsoft-Token (Komma-Liste); abgelehnte Methode steht auf der Anmeldeseite |
@@ -239,6 +256,8 @@ Weitere Einstellungen des Servers über `docker-compose.override.yml` (`services
 **Globale Einstellungen → Version und Updates** zeigt die installierte und die neueste Version (GitHub-Releases, Prüfung alle 6 Stunden). Ein Punkt neben „Globale Einstellungen“ weist Owner auf ein Update hin.
 
 - **Update per Klick:** Der Container `updater` holt das neue Server-Image, startet den Server neu und bringt danach auch Updater, Caddy und Datensicherung auf denselben Stand. Das Protokoll steht in der Oberfläche. Nur dieser Container hat Zugriff auf den Docker-Socket, der Server selbst nicht. Das Installationsskript setzt dafür `UPDATER_TOKEN`; ohne Token nimmt der Updater keine Aufträge an.
+- **Sicherung und Rollback:** Vor jedem Update per Klick legt der Updater über den Dienst `backup` eine Sicherung an (wie `backup.sh now`, Name im Protokoll). Schlägt sie fehl, bricht das Update ab, bevor etwas geändert wird. Nach dem Neustart wartet der Updater bis zu 5 Minuten, bis der neue Server über `/healthz` meldet, dass er läuft und die Datenbank erreicht. Kommt er nicht hoch (z. B. weil eine Datenbank-Migration scheitert), stoppt der Updater ihn, spielt die Sicherung von vor dem Update ein und startet die vorige Version wieder. Das Protokoll in der Oberfläche zeigt jeden Schritt. Abschalten mit `YLM_UPDATE_BACKUP=off` in `.env`. Die neue Sicherungslogik steckt im Updater-Image und greift damit ab dem Update, das nach dieser Version kommt.
+- **Rollback von Hand:** Fällt ein Fehler erst später auf, gleicher Weg von Hand: `docker compose stop server`, `docker compose exec backup sh /backup.sh restore <Sicherung von vor dem Update>`, dann in `.env` `YLM_VERSION=<vorige Version>` setzen und `docker compose up -d`. Danach `YLM_VERSION` wieder entfernen, sonst bleibt die Version festgehalten.
 - **Installationsdateien auffrischen:** Das Update per Klick tauscht nur Images aus. Neue Versionen können aber auch `docker-compose.yml` und die Dateien in `deploy/` ändern (z. B. neue Dienste). Dafür das Installationsskript gelegentlich mit demselben Befehl wie bei der Installation erneut ausführen; es behält `.env` und alle Daten und aktualisiert Dateien und Images. Ohne Skript: neue Dateien wie in [1.4](#14-ohne-skript-installieren) laden, dann `docker compose pull && docker compose up -d`.
 - **Agents:** Jedes Server-Image bringt das passende Agent-MSI mit. „Mein Agent“ bietet es zum Download an (dasselbe MSI hängt am GitHub-Release), und verbundene Agents installieren neue Versionen innerhalb von 4 Stunden selbst (still per msiexec, Prüfsumme wird geprüft). Vor der Installation beendet der Dienst die Tray-Apps und startet sie danach in denselben Benutzersitzungen neu.
   - **Vorgabe:** Globale Einstellungen → Version und Updates → **Agent-Updates**: „Automatisch, am PC abschaltbar“ (Standard), „Immer automatisch“ oder „Keine automatischen Updates“. Darunter steht die Liste aller Agents mit Version, Auto-Update und letztem Fehler.
@@ -251,6 +270,22 @@ Weitere Einstellungen des Servers über `docker-compose.override.yml` (`services
   - **Der Host:** Kernel (z. B. Schwachstellen im TCP-Stack), Docker Engine und Systembibliotheken des Servers teilen sich alle Container, sie aktualisiert kein Container-Update. Auf Debian/Ubuntu richtet das Installationsskript dafür `unattended-upgrades` ein (abschaltbar mit `--no-host-updates`). Nach Kernel-Updates braucht der Server einen Neustart: entweder von Hand in einem Wartungsfenster (`/var/run/reboot-required` zeigt es an) oder automatisch mit `Unattended-Upgrade::Automatic-Reboot "true";` und `Unattended-Upgrade::Automatic-Reboot-Time "04:30";` in `/etc/apt/apt.conf.d/50unattended-upgrades`. Docker startet die Plattform danach von selbst. Unter Windows hält Docker Desktop seinen Linux-Kernel selbst aktuell: Docker Desktop und Windows-Updates bitte aktuell halten (`wsl --update`).
 - Die Updateprüfung lässt sich mit `Ylm__UpdateCheckEnabled=false` abschalten (z. B. ohne Internetzugang).
 - Nicht `docker compose up --build` verwenden: Das ersetzt das Release-Image durch einen lokalen Build und blockiert so spätere Updates. Lokale Builds nur in der Entwicklung (Abschnitt 6).
+
+### 1.9a Überwachung (Healthcheck und Metriken)
+
+- **`/healthz`** (ohne Anmeldung) antwortet mit `200` und `{"status":"ok","version":"…","database":"ok"}`, wenn der Server läuft und die Datenbank erreicht. Ist die Datenbank weg, kommt `503` mit `"database":"unreachable"`. Docker nutzt den Endpunkt als Healthcheck des Containers (`docker compose ps` zeigt `healthy`), der Updater beim Update. Für ein externes Monitoring (Uptime Kuma, PRTG, Checkmk …) reicht eine HTTP-Prüfung auf `https://<Adresse>/healthz` mit Erwartung `200`.
+- **`/metrics`** liefert Kennzahlen im Prometheus-Format. Der Endpunkt ist aus, bis `YLM_METRICS_TOKEN` in `.env` gesetzt ist (z. B. `openssl rand -hex 32`, danach `docker compose up -d`). Abruf mit `Authorization: Bearer <Token>`, in Prometheus per `authorization: { credentials: <Token> }` in der Scrape-Konfiguration.
+
+| Metrik | Bedeutung |
+|---|---|
+| `ylm_info{version}` | installierte Version |
+| `ylm_up_database` | 1, wenn die Datenbank erreichbar ist |
+| `ylm_agents_connected` | gerade verbundene Agents |
+| `ylm_tenants`, `ylm_tenants_sync_failed` | angebundene Tenants, davon mit fehlgeschlagenem letztem Entra-Sync |
+| `ylm_tenant_last_sync_age_seconds` | Sekunden seit dem ältesten letzten Sync (Alarm, wenn deutlich über dem Sync-Intervall) |
+| `ylm_keys{status}` | YubiKeys im Inventar je Status |
+| `ylm_webhook_deliveries{status}` | Webhook-Zustellungen `pending` (noch offen) und `failed` (endgültig gescheitert) |
+| `ylm_process_start_time_seconds`, `ylm_process_working_set_bytes` | Startzeit und Arbeitsspeicher des Servers |
 
 ### 1.10 Adresse und Zertifikat ändern
 
