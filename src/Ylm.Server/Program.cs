@@ -24,6 +24,7 @@ using Ylm.Server.Registration;
 using Ylm.Server.Reporting;
 using Ylm.Server.Secrets;
 using Ylm.Server.Security;
+using Ylm.Server.Operations;
 using Ylm.Server.Setup;
 using Ylm.Server.Tenants;
 using Ylm.Server.Users;
@@ -220,7 +221,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<CsrfHeaderMiddleware>();
 
-app.MapGet("/healthz", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+app.MapOperations();
 app.MapAuth(app.Environment, ylm);
 app.MapLocalAuth();
 if (ylm.DemoMode) app.MapDemo();

@@ -1648,6 +1648,9 @@ const en: Record<string, string> = {
   "ausführen. Alternativ von Hand:": ". Alternatively by hand:",
   "docker compose pull && docker compose up -d": "docker compose pull && docker compose up -d",
   "Das letzte Update ist fehlgeschlagen. Details im Protokoll unten.": "The last update failed. Details in the log below.",
+  "Das letzte Update ist fehlgeschlagen. Version {previousVersion} und die Daten von vor dem Update wurden automatisch wiederhergestellt. Details im Protokoll unten.": "The last update failed. Version {previousVersion} and the data from before the update were restored automatically. Details in the log below.",
+  "Sicherung von vor dem Update:": "Backup from before the update:",
+  "Sicherung von vor dem letzten Update:": "Backup from before the last update:",
   // pages/Profiles.tsx
   "YubiKey 5 NFC": "YubiKey 5 NFC",
   "YubiKey 5C NFC": "YubiKey 5C NFC",

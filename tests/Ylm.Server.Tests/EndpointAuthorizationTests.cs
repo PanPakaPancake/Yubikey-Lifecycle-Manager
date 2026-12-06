@@ -20,6 +20,7 @@ public sealed class EndpointAuthorizationTests : IDisposable
     [
         "GET /healthz",
         "GET /internal/restart-check",          // eigener Bearer: UPDATER_TOKEN
+        "GET /metrics",                         // eigener Bearer: YLM_METRICS_TOKEN, ohne Token 404
         "GET /openapi/{documentName}.json",
         "GET /api/docs*",
         "GET /api/me",                          // antwortet selbst mit 401 und setupComplete

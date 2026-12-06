@@ -85,6 +85,11 @@ public sealed class YlmOptions
     /// </summary>
     public bool DemoMode { get; set; }
 
+    /// <summary>
+    /// Token für /metrics (Prometheus-Format, Header "Authorization: Bearer …"). Leer = /metrics ist abgeschaltet.
+    /// </summary>
+    public string? MetricsToken { get; set; }
+
     /// <summary>Run background jobs (sync, retention). Disabled in tests.</summary>
     public bool EnableBackgroundJobs { get; set; } = true;
 }
