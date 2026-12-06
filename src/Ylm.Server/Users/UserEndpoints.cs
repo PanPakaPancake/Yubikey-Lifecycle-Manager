@@ -37,7 +37,11 @@ public static class UserEndpoints
                 organizationName = settings.OrganizationName,
                 version = Updates.UpdateService.CurrentVersion,
                 user = ToDto(user),
-                permissions = RolePermissions.Split(CurrentUser.Effective(user)).Select(p => p.ToString()),
+                // Im Berechtigungsmodus "passkeys" kann die App weder TAPs ausstellen noch andere Methoden entfernen: Schaltflächen ausblenden.
+                permissions = RolePermissions.Split(CurrentUser.Effective(user))
+                    .Where(p => !options.Value.PasskeyPermissionsOnly || p is not (Permission.IssueTemporaryAccessPass or Permission.RemoveAuthMethods))
+                    .Select(p => p.ToString()),
+                passkeyPermissionsOnly = options.Value.PasskeyPermissionsOnly,
                 // Nur für Owner: verbleibende Notfallcodes (0 = noch keine erzeugt oder alle verbraucht). Demo: kein Hinweis.
                 recoveryCodes = Security.RecoveryCodeService.Eligible(user) && !options.Value.DemoMode
                     ? await db.RecoveryCodes.CountAsync(c => c.PlatformUserId == user.Id && c.UsedAt == null)

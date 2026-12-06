@@ -41,6 +41,30 @@ public sealed class SetupService(
         "Organization.Read.All",
     ];
 
+    public const string FullMethodPermission = "UserAuthenticationMethod.ReadWrite.All";
+    public const string PasskeyPermission = "UserAuthMethod-Passkey.ReadWrite.All";
+    public const string MethodReadPermission = "UserAuthenticationMethod.Read.All";
+
+    /// <summary>
+    /// Benötigte Anwendungsberechtigungen je nach <see cref="YlmOptions.GraphPermissionMode"/>. Im Modus "passkeys" ersetzen
+    /// das Passkey-Recht und das reine Leserecht die volle Methodenverwaltung (kein TAP, kein Entfernen anderer Methoden).
+    /// </summary>
+    public static string[] RequiredPermissionsFor(YlmOptions o) => o.PasskeyPermissionsOnly
+        ? [PasskeyPermission, MethodReadPermission, .. RequiredApplicationPermissions.Where(p => p != FullMethodPermission)]
+        : RequiredApplicationPermissions;
+
+    /// <summary>Fehlende Rechte; das volle Methodenrecht deckt Passkey- und Leserecht mit ab (Wechsel von "full" auf "passkeys").</summary>
+    public static List<string> MissingPermissions(YlmOptions o, IEnumerable<string> granted)
+    {
+        var set = new HashSet<string>(granted, StringComparer.OrdinalIgnoreCase);
+        if (set.Contains(FullMethodPermission)) { set.Add(PasskeyPermission); set.Add(MethodReadPermission); }
+        return RequiredPermissionsFor(o).Where(p => !set.Contains(p)).ToList();
+    }
+
+    public YlmOptions Options => options.Value;
+
+    public string[] RequiredPermissions => RequiredPermissionsFor(options.Value);
+
     public static readonly string[] DelegatedScopes = ["openid", "profile", "email", "User.Read"];
 
     public async Task<InstallationSettings> GetSettingsAsync()
@@ -119,7 +143,7 @@ public sealed class SetupService(
     {
         var certB64 = Convert.ToBase64String(cert.Export(X509ContentType.Cert));
         var redirects = string.Join(", ", RedirectUris(s, request).Select(u => $"'{u}'"));
-        var appRoles = string.Join(", ", RequiredApplicationPermissions.Select(p => $"'{p}'"));
+        var appRoles = string.Join(", ", RequiredPermissions.Select(p => $"'{p}'"));
         var scopes = string.Join(", ", DelegatedScopes.Select(p => $"'{p}'"));
         var name = ("Yubikey Lifecycle Manager " + s.OrganizationName).Replace("'", "''").Trim();
         return $$"""
@@ -358,7 +382,7 @@ public sealed class SetupService(
             RedirectUris(s, null),
             cert.Export(X509ContentType.Cert),
             "YLM " + cert.Thumbprint[..8],
-            RequiredApplicationPermissions,
+            RequiredPermissions,
             DelegatedScopes), ct);
 
         s.ClientId = result.ClientId;

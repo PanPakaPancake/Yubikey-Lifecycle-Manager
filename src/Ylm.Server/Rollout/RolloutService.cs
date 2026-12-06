@@ -26,8 +26,16 @@ public sealed record RemovalResult(string UserId, string Upn, int Removed, IRead
 /// Passkey-Rollout: wer hat schon einen Passkey, wer nur klassische MFA, wer gar nichts. Daten kommen live aus Entra
 /// und werden pro Tenant kurz zwischengespeichert (der Microsoft-Bericht selbst hängt ohnehin etwas hinterher).
 /// </summary>
-public sealed class RolloutService(YlmDbContext db, IGraphClientFactory graphFactory, IMemoryCache cache, AuditService audit, Protection.ProtectedAccountService protection)
+public sealed class RolloutService(YlmDbContext db, IGraphClientFactory graphFactory, IMemoryCache cache, AuditService audit, Protection.ProtectedAccountService protection,
+    Microsoft.Extensions.Options.IOptions<Infrastructure.YlmOptions> options)
 {
+    /// <summary>Im Berechtigungsmodus "passkeys" fehlt der App das Schreibrecht für andere Methoden (TAP, SMS, Authenticator …).</summary>
+    private void EnsureFullMethodAccess()
+    {
+        if (options.Value.PasskeyPermissionsOnly)
+            throw ApiException.Conflict("passkey_permissions_only", L.T("Diese Installation nutzt nur das Passkey-Recht (YLM_GRAPH_PERMISSIONS=passkeys). TAP und das Entfernen anderer Anmeldemethoden sind deshalb ausgeschaltet."));
+    }
+
     public static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(15);
     public const int MaxUsersPerAction = 100;
 
@@ -161,6 +169,7 @@ public sealed class RolloutService(YlmDbContext db, IGraphClientFactory graphFac
     {
         if (!AuthMethodCatalog.IsRemovable(kind) && kind != "fido2")
             throw ApiException.BadRequest("not_removable", L.T("Diese Methode kann hier nicht entfernt werden."));
+        if (kind != "fido2") EnsureFullMethodAccess();
         var actor = AuditService.User(actorUser);
         var graph = await graphFactory.ForTenantAsync(tenant.EntraTenantId, ct);
         await protection.EnsureAllowedAsync(tenant, graph, actorUser, [userId], ct);
@@ -185,6 +194,7 @@ public sealed class RolloutService(YlmDbContext db, IGraphClientFactory graphFac
     public async Task<IReadOnlyList<RemovalResult>> RemoveBulkAsync(Tenant tenant, IReadOnlyCollection<string> userIds, IReadOnlyCollection<string> kinds,
         bool keepPhishingResistantOnly, PlatformUser actorUser, CancellationToken ct = default)
     {
+        EnsureFullMethodAccess();
         var actor = AuditService.User(actorUser);
         Validate(userIds);
         var bad = kinds.Where(k => !AuthMethodCatalog.IsRemovable(k)).ToList();
@@ -258,6 +268,7 @@ public sealed class RolloutService(YlmDbContext db, IGraphClientFactory graphFac
     public async Task<IReadOnlyList<TapResult>> CreateTapsAsync(Tenant tenant, IReadOnlyCollection<string> userIds, DateTimeOffset? start, int? lifetime,
         bool? usableOnce, bool replaceExisting, PlatformUser actorUser, CancellationToken ct = default)
     {
+        EnsureFullMethodAccess();
         var actor = AuditService.User(actorUser);
         Validate(userIds);
         if (lifetime is < 10 or > 43200) throw ApiException.BadRequest("invalid", L.T("Die Gültigkeit muss zwischen 10 Minuten und 30 Tagen liegen."));

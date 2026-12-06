@@ -93,6 +93,8 @@ docker compose start server
 | `YLM_UPDATE_BACKUP`, `YLM_UPDATE_VERIFY` | `on`, `warn` | backup/rollback and signature check on updates |
 | `BACKUP_TIME`, `BACKUP_KEEP_DAYS`, `BACKUP_DIR` | `02:30`, `14`, `./backups` | backups (`BACKUP_TIME=off`) |
 | `BACKUP_PASSPHRASE` | generated | encrypts the backups |
+| `YLM_DATA_PROTECTION_KEY` | generated | encrypts the data-protection keys in the `data` volume (and with them app certificate, SMTP password, webhook secrets); included in encrypted backups. Existing installations get it when the install script runs again. Never change it while the platform runs |
+| `YLM_GRAPH_PERMISSIONS` | `full` | `passkeys` = narrower Graph permissions (`UserAuthMethod-Passkey.ReadWrite.All` + `UserAuthenticationMethod.Read.All`); TAP and removing other methods are off. After switching, adjust the app registration's API permissions and grant admin consent again in every tenant |
 | `BACKUP_REMOTE`, `BACKUP_REMOTE_KEEP_DAYS` | empty, `0` | off-site copy |
 | `YLM_METRICS_TOKEN` | empty | enables `/metrics` |
 | `YLM_CERT_AUTO_RENEW` | `true` | renew the app certificate 30 days before expiry |

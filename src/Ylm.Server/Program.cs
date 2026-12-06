@@ -51,9 +51,20 @@ Directory.CreateDirectory(dataDir);
 builder.Services.AddDbContext<YlmDbContext>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("Postgres") ?? "Host=localhost;Database=ylm;Username=ylm;Password=ylm"));
 
-builder.Services.AddDataProtection()
+var keyRingDir = Path.Combine(dataDir, "keys");
+var dataProtection = builder.Services.AddDataProtection()
     .SetApplicationName("YubikeyLifecycleManager")
-    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDir, "keys")));
+    .PersistKeysToFileSystem(new DirectoryInfo(keyRingDir));
+// Schlüsselschutz: mit YLM_DATA_PROTECTION_KEY (in .env, außerhalb des Datenordners) werden die Schlüssel verschlüsselt abgelegt.
+byte[]? keyRingKey = string.IsNullOrWhiteSpace(ylm.DataProtectionKey) ? null : Ylm.Server.Security.KeyRingProtection.DeriveKey(ylm.DataProtectionKey);
+if (keyRingKey is not null)
+{
+    dataProtection.AddKeyManagementOptions(o => o.XmlEncryptor = new Ylm.Server.Security.KeyRingEncryptor(keyRingKey));
+    // Schlüssel aus der Zeit vor dem Schutz einmalig verschlüsseln, bevor Data Protection sie liest.
+    var migrated = Ylm.Server.Security.KeyRingProtection.EncryptExistingKeys(keyRingDir, keyRingKey);
+    if (migrated > 0) Console.WriteLine($"Schlüsselschutz: {migrated} vorhandene Data-Protection-Schlüssel verschlüsselt.");
+}
+builder.Services.AddSingleton(new Ylm.Server.Security.KeyRingInfo(keyRingDir, keyRingKey));
 
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddHttpContextAccessor();
@@ -209,6 +220,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 });
 
 var app = builder.Build();
+if (keyRingKey is null && !app.Environment.IsEnvironment("Testing"))
+    app.Logger.LogWarning("Schlüsselschutz aus: YLM_DATA_PROTECTION_KEY ist nicht gesetzt, die Data-Protection-Schlüssel liegen unverschlüsselt im Datenordner. Installationsskript erneut ausführen (docs/BETRIEB.md).");
 
 app.UseForwardedHeaders();
 app.UseMiddleware<SecurityHeaders>();
@@ -232,6 +245,7 @@ app.MapUsers();
 app.MapRoles();
 app.MapTenants();
 app.MapKeys();
+Ylm.Server.Security.KeyRingInfo.Map(app);
 Ylm.Server.Inventory.CustodianConfirmations.MapCustodianConfirmations(app);
 app.MapKeyUsage();
 app.MapKeyBulk();

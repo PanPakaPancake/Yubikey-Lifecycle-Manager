@@ -7,6 +7,20 @@ public sealed class YlmOptions
     /// <summary>Public base URL (https://ylm.example.com). Used for redirect URIs. Falls back to the setup value.</summary>
     public string? PublicBaseUrl { get; set; }
 
+    /// <summary>
+    /// Geheimnis (mindestens 32 Zeichen, liegt in .env außerhalb des Datenordners), mit dem die Data-Protection-Schlüssel
+    /// im Datenordner verschlüsselt werden. Ohne Wert liegen sie wie bisher unverschlüsselt dort.
+    /// </summary>
+    public string? DataProtectionKey { get; set; }
+
+    /// <summary>
+    /// Umfang der Graph-Berechtigungen: "full" (Standard, UserAuthenticationMethod.ReadWrite.All) oder "passkeys"
+    /// (nur UserAuthMethod-Passkey.ReadWrite.All plus Lesen der Methoden; TAP und Entfernen anderer Methoden sind dann aus).
+    /// </summary>
+    public string GraphPermissionMode { get; set; } = "full";
+
+    public bool PasskeyPermissionsOnly => string.Equals(GraphPermissionMode?.Trim(), "passkeys", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>"Entra" (default) or "Development" (local fake login, only in the Development environment).</summary>
     public string AuthMode { get; set; } = "Entra";
 

@@ -162,6 +162,8 @@ Der Dienst `backup` sichert täglich um 02:30 (`BACKUP_TIME`) die Datenbank und 
 
 **Verschlüsselung:** Mit `BACKUP_PASSPHRASE` in `.env` (legt das Installationsskript an, auch bei bestehenden Installationen) wird das Archiv mit AES-256 verschlüsselt (`ylm-JJJJMMTT-HHMMSS.tar.gz.enc`, OpenSSL-Format, Schlüssel per PBKDF2-SHA256 mit 600 000 Runden). Damit kann eine Kopie außer Haus nicht mehr als Generalschlüssel für alle Tenants missbraucht werden. Die Passphrase **zusätzlich im Passwortmanager** ablegen: Ist der Server weg, ist sie sonst mit ihm verloren. Ohne Passphrase sind die Archive unverschlüsselt (`.tar.gz`); das Protokoll des Dienstes weist darauf hin.
 
+**Schlüsselschutz:** Mit `YLM_DATA_PROTECTION_KEY` in `.env` verschlüsselt die Plattform ihre Data-Protection-Schlüssel im Volume `data` (AES-256-GCM). Wer nur das Volume oder eine unverschlüsselte Sicherung in die Hände bekommt, kann App-Zertifikat, SMTP-Passwort und Webhook-Secrets dann nicht entschlüsseln. Das Installationsskript legt den Wert an, bei bestehenden Installationen beim erneuten Ausführen; beim nächsten Start verschlüsselt die Plattform vorhandene Schlüssel einmalig. Den Stand zeigt **Globale Einstellungen → Schlüsselschutz**. Verschlüsselte Sicherungen enthalten den Wert (`dp-key.txt`), eine Wiederherstellung braucht also nur die Passphrase; `restore` meldet, falls er in `.env` übernommen werden muss. Unverschlüsselte Sicherungen enthalten ihn nicht. Den Wert nie ändern, solange die Schlüssel damit verschlüsselt sind: Mit einem anderen Wert startet die Plattform, kann aber Zertifikat und Geheimnisse nicht lesen.
+
 ```bash
 docker compose exec backup sh /backup.sh now        # sofort sichern
 docker compose exec backup sh /backup.sh list       # vorhandene Sicherungen (verschlüsselt/unverschlüsselt)
@@ -205,7 +207,7 @@ Mit dem App-Zertifikat meldet sich die Plattform in jedem angebundenen Tenant be
 
 1. Alte Installation: `docker compose exec backup sh /backup.sh now`, Archiv aus `backups\` kopieren.
 2. Neue Installation per Skript anlegen (1.2) und das Archiv nach `/opt/ylm/backups/` kopieren. Bei verschlüsselten Sicherungen die alte Passphrase bereithalten.
-3. Wiederherstellen wie in 1.6. Die Plattform läuft danach mit allen Daten unter der neuen Adresse aus `YLM_PUBLIC_URL`.
+3. Wiederherstellen wie in 1.6. Meldet `restore` einen anderen Schlüsselschutz, den angezeigten Wert `YLM_DATA_PROTECTION_KEY` in die neue `.env` übernehmen. Die Plattform läuft danach mit allen Daten unter der neuen Adresse aus `YLM_PUBLIC_URL`.
 4. **Entra:** In der App-Registrierung der Plattform (Heim-Tenant → App-Registrierungen → „Yubikey Lifecycle Manager …“ → Authentifizierung) die neuen Umleitungs-URIs `https://<neu>/signin-oidc` und `https://<neu>/api/tenants/consent-callback` ergänzen.
 5. **Lokale Benutzer** mit Passkey brauchen einen neuen Einrichtungslink (Passkeys gehören zur Adresse), **Agents** einen neuen Kopplungscode.
 6. Alte Installation stoppen: `docker compose down` (Volumes bleiben erhalten, bis sie mit `down -v` gelöscht werden).
@@ -346,6 +348,12 @@ Eine Neuinstallation fängt bei null an: Setup-Assistent, neue App-Registrierung
 Ausweichweg, z. B. wenn Conditional Access die Code-Anmeldung sperrt: Im Assistenten „Alternativ: per PowerShell-Skript oder manuell anlegen“ aufklappen, das Skript als Globaler Administrator im Heim-Tenant ausführen (oder die App nach der Anleitung von Hand anlegen) und Client-ID und Tenant-ID eintragen.
 
 Benötigte Anwendungsberechtigungen (Microsoft Graph): `UserAuthenticationMethod.ReadWrite.All`, `User.Read.All`, `GroupMember.Read.All`, `Policy.Read.All`, `Policy.ReadWrite.AuthenticationMethod`, `AuditLog.Read.All`, `Organization.Read.All`.
+
+**Weniger Rechte (optional): nur Passkeys.** `UserAuthenticationMethod.ReadWrite.All` erlaubt der App, alle Anmeldemethoden der Benutzer zu ändern, also auch Telefonnummern, Authenticator-Einträge und befristete Zugriffspässe (TAP). Wer TAP und „Methoden entfernen“ auf der Rollout-Seite nicht braucht, setzt in der `.env` `YLM_GRAPH_PERMISSIONS=passkeys`. Die Plattform verlangt dann statt dieses Rechts `UserAuthMethod-Passkey.ReadWrite.All` (nur Passkeys anlegen, lesen, löschen) und `UserAuthenticationMethod.Read.All` (Methoden für die Rollout-Übersicht lesen). TAP und das Entfernen anderer Methoden sind dann in Oberfläche und API ausgeschaltet; Registrieren, Sperren und Löschen von Passkeys funktionieren wie gewohnt.
+
+- Bei einer **neuen Installation** die Variable vor der Einrichtung setzen; der Assistent legt die App dann gleich mit den kleineren Rechten an.
+- Bei einer **bestehenden Installation**: Variable setzen, `docker compose up -d` ausführen, dann im Entra Admin Center unter **App-Registrierungen → Yubikey Lifecycle Manager → API-Berechtigungen** die beiden neuen Anwendungsberechtigungen hinzufügen, `UserAuthenticationMethod.ReadWrite.All` entfernen und in jedem angebundenen Tenant den Admin-Consent erneut erteilen (Tenant-Übersicht → „Consent erneut erteilen“). Solange das alte Recht noch erteilt ist, meldet die Tenant-Prüfung keinen Fehler, weil es die neuen Rechte mit abdeckt.
+- Zurück zu `full`: Variable entfernen oder auf `full` setzen und das alte Recht wieder hinzufügen und zustimmen.
 
 ### Neue Version veröffentlichen (Entwicklung)
 

@@ -52,7 +52,7 @@ public static class SetupEndpoints
                 s.CertificateThumbprint,
                 s.CertificateExpiresAt,
                 redirectUris = setup.RedirectUris(s, req),
-                requiredPermissions = SetupService.RequiredApplicationPermissions,
+                requiredPermissions = setup.RequiredPermissions,
                 signedInAdmin = setup.LastSignedInAdmin,
             });
         });
@@ -84,7 +84,7 @@ public static class SetupEndpoints
         group.MapPost("/verify", async (SetupService setup) =>
         {
             var (ok, message, granted) = await setup.TestAppRegistrationAsync();
-            var missing = SetupService.RequiredApplicationPermissions.Except(granted).ToList();
+            var missing = SetupService.MissingPermissions(setup.Options, granted);
             return Results.Ok(new { ok, message, granted, missing });
         });
 
@@ -119,7 +119,7 @@ public static class SetupEndpoints
                 throw ApiException.BadRequest("invalid", L.T("Bitte Client-ID und Tenant-ID angeben."));
             await setup.SaveAppRegistrationAsync(body.ClientId, body.HomeTenantId);
             var (ok, message, granted) = await setup.TestAppRegistrationAsync();
-            var missing = SetupService.RequiredApplicationPermissions.Except(granted).ToList();
+            var missing = SetupService.MissingPermissions(setup.Options, granted);
             return Results.Ok(new { ok, message, granted, missing });
         });
 

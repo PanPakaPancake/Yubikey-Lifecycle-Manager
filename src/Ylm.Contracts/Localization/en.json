@@ -1122,6 +1122,7 @@
  "In der Plattform übersprungen": "Skipped in the platform",
  "Ersatz-Keys (Erinnerung)": "Spare keys (reminder)",
  "Personen mit nur einem Key: einen zweiten Key registrieren und getrennt aufbewahren lassen.": "People with only one key: register a second key and have it stored separately.",
+ "Diese Installation nutzt nur das Passkey-Recht (YLM_GRAPH_PERMISSIONS=passkeys). TAP und das Entfernen anderer Anmeldemethoden sind deshalb ausgeschaltet.": "This installation uses only the passkey permission (YLM_GRAPH_PERMISSIONS=passkeys). Temporary Access Passes and removing other sign-in methods are therefore turned off.",
  "Verwahrer hat Key bestätigt": "Custodian confirmed key",
  "Verwahrer meldet Key als fehlend": "Custodian reports key as missing",
  "Bestandsbestätigung fällig": "Inventory confirmation due",

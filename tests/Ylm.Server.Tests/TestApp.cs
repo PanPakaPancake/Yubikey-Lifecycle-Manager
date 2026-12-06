@@ -26,6 +26,8 @@ public sealed class TestApp : WebApplicationFactory<Program>
     public FakeHttpHandler Http { get; } = new();
     public FakeMailSender Mail { get; } = new();
     public string ConnectionString => $"{BaseConnection};Database={_database}";
+    /// <summary>Zusätzliche Einstellungen (z. B. "Ylm:GraphPermissionMode"), vor der ersten Nutzung setzen.</summary>
+    public Dictionary<string, string> Settings { get; } = [];
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -35,6 +37,7 @@ public sealed class TestApp : WebApplicationFactory<Program>
         builder.UseSetting("Ylm:EnableBackgroundJobs", "false");
         builder.UseSetting("Ylm:DataDirectory", _dataDir);
         builder.UseSetting("Ylm:PublicBaseUrl", "https://ylm.test");
+        foreach (var (key, value) in Settings) builder.UseSetting(key, value);
         builder.ConfigureServices(s =>
         {
             s.RemoveAll<IGraphClientFactory>();

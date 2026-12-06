@@ -26,7 +26,7 @@ During setup the platform creates its own multi-tenant app registration in the *
 | `AuditLog.Read.All` | Report "registered methods" (`userRegistrationDetails`) for the rollout overview and protection of admin accounts; last sign-in (`signInActivity`) for the reminder "keys not used for a long time" |
 | `Organization.Read.All` | Show name and domains of the tenant, identify it unambiguously |
 
-`UserAuthenticationMethod.ReadWrite.All` is the most powerful one: whoever takes over the platform could change sign-in methods in every connected tenant. That is why the platform does not belong on the open internet, admins sign in phishing-resistant, critical actions require a fresh confirmation, and every change is in the audit log. Microsoft now also offers a narrower, passkey-only permission (`UserAuthMethod-Passkey.ReadWrite.All`); whether it covers all features is being evaluated ([roadmap](../ROADMAP.md)).
+`UserAuthenticationMethod.ReadWrite.All` is the most powerful one: whoever takes over the platform could change sign-in methods in every connected tenant. That is why the platform does not belong on the open internet, admins sign in phishing-resistant, critical actions require a fresh confirmation, and every change is in the audit log. If you don't need TAP and "remove methods", set `YLM_GRAPH_PERMISSIONS=passkeys`: the platform then asks only for `UserAuthMethod-Passkey.ReadWrite.All` (create, read, delete passkeys) and `UserAuthenticationMethod.Read.All` (read methods) instead, and can no longer change passwords, phone numbers or Authenticator entries (see [Operations](OPERATIONS.md#settings-env)).
 
 ### Delegated permissions
 

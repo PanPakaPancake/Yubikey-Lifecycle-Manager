@@ -15,16 +15,12 @@ liegt im [Archiv](archiv/PLANUNG.md).
 
 | Thema | Worum es geht |
 |---|---|
-| Key verloren oder defekt | Ein Assistent, der in einem Durchlauf den alten Key sperrt, bei Bedarf einen befristeten Zugangspass (TAP) ausstellt, einen Ersatz-Key registriert und den alten aus dem Inventar nimmt. |
-| Rollout-Kennzahlen mit Verlauf | Tägliche Werte je Tenant (Abdeckung, phishingresistente Anmeldung, offene Personen) als Verlauf und als PDF-Nachweis, z. B. für Audits. |
-| Regelmäßige Bestandsbestätigung | Verwahrer geteilter Keys und Breakglass-Keys bestätigen in festen Abständen per Link, dass der Key noch da ist. |
-| Feinere Graph-Berechtigungen | Wo Microsoft feinere Rechte anbietet (z. B. `UserAuthMethod-Passkey.ReadWrite.All` statt `UserAuthenticationMethod.ReadWrite.All`), diese verwenden und vorhandene Installationen beim Update umstellen. |
+| Feinere Graph-Berechtigungen | Seit 0.14.4 wahlweise nur `UserAuthMethod-Passkey.ReadWrite.All` (`YLM_GRAPH_PERMISSIONS=passkeys`, ohne TAP und Methoden-Entfernen). Offen: Rollout-Funktionen so umbauen, dass sie ohne das volle Recht auskommen, und den Modus dann zum Standard machen. |
 | Graph v1.0 statt beta | Die Registrierung im Auftrag nutzt `fido2Methods/creationOptions`. Seit Microsoft dies in v1.0 anbietet, wird v1.0 bevorzugt und beta nur noch als Rückfallebene genutzt; beta soll ganz entfallen. |
 | Signiertes Agent-MSI | Signierung über die SignPath Foundation, siehe [SIGNIERUNG.md](SIGNIERUNG.md). Wartet auf die Freischaltung des Projekts. |
 
 ## Später
 
-- Schutz der ASP.NET-Data-Protection-Schlüssel (z. B. mit Zertifikat oder Key Vault) statt nur im Datenbank-Volume.
 - react-router 8 und TypeScript 7, sobald die Werkzeuge (u. a. typescript-eslint) sie unterstützen.
 - Weitere Identitätsanbieter neben Entra ID (noch keine konkrete Planung).
 

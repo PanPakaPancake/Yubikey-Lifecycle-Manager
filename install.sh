@@ -205,6 +205,10 @@ if [ -f .env ]; then
 		env_set BACKUP_PASSPHRASE "$(secret 24)"; NEW_PASSPHRASE=1
 		info "BACKUP_PASSPHRASE ergänzt: neue Sicherungen werden verschlüsselt (ältere bleiben lesbar)."
 	fi
+	if [ -z "$(env_get YLM_DATA_PROTECTION_KEY)" ]; then
+		env_set YLM_DATA_PROTECTION_KEY "$(secret 32)"
+		info "YLM_DATA_PROTECTION_KEY ergänzt: Die Plattform verschlüsselt ihre Schlüssel beim nächsten Start."
+	fi
 	if [ -n "$MODE" ]; then
 		configure_mode
 		apply_mode
@@ -233,6 +237,8 @@ else
 		echo "UPDATER_TOKEN=$(secret 32)"
 		echo "# Verschlüsselt die Sicherungen. Zusätzlich im Passwortmanager ablegen, ohne sie ist keine Wiederherstellung möglich."
 		echo "BACKUP_PASSPHRASE=$(secret 24)"
+		echo "# Schlüsselschutz für die Data-Protection-Schlüssel im Datenordner. Liegt verschlüsselten Sicherungen bei."
+		echo "YLM_DATA_PROTECTION_KEY=$(secret 32)"
 		echo "TZ=$( (timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone 2>/dev/null) | head -n1 | grep . || echo Europe/Berlin)"
 	} > .env
 	chmod 600 .env

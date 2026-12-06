@@ -170,6 +170,10 @@ if (Test-Path $envFile) {
         $passphrase = New-Secret 24; Set-EnvValue $envFile 'BACKUP_PASSPHRASE' $passphrase
         Info 'BACKUP_PASSPHRASE ergänzt: neue Sicherungen werden verschlüsselt (ältere bleiben lesbar).'
     }
+    if (-not (Get-EnvValue $envFile 'YLM_DATA_PROTECTION_KEY')) {
+        Set-EnvValue $envFile 'YLM_DATA_PROTECTION_KEY' (New-Secret 32)
+        Info 'YLM_DATA_PROTECTION_KEY ergänzt: Die Plattform verschlüsselt ihre Schlüssel beim nächsten Start.'
+    }
     if ($Mode -or $Domain) {
         if (-not $Mode) { $Mode = 'https' }
         Resolve-Mode
@@ -191,6 +195,7 @@ if (Test-Path $envFile) {
         "YLM_PUBLIC_URL=$Url",
         "UPDATER_TOKEN=$(New-Secret 32)",
         "BACKUP_PASSPHRASE=$passphrase",
+        "YLM_DATA_PROTECTION_KEY=$(New-Secret 32)",
         'TZ=Europe/Berlin'
     )
     [IO.File]::WriteAllText($envFile, (($lines -join "`n") + "`n"), $Utf8)

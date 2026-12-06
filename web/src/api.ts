@@ -76,6 +76,8 @@ export interface Me {
   authenticated: boolean; setupComplete: boolean; organizationName?: string; version?: string; user?: PlatformUser; permissions?: string[];
   /** Nur für Owner: verbleibende Notfallcodes. */
   recoveryCodes?: number | null;
+  /** Berechtigungsmodus "passkeys": TAP und Methoden-Entfernen sind serverseitig aus. */
+  passkeyPermissionsOnly?: boolean;
   /** Im Benutzerkonto gespeicherte Sprache der Oberfläche (de/en), null = Browser-Sprache. */
   language?: string | null;
 }

@@ -70,8 +70,7 @@ public sealed class TenantCheckService(YlmDbContext db, IGraphClientFactory grap
         return results;
     }
 
-    private static List<string> Missing(IReadOnlyList<string> granted) =>
-        SetupService.RequiredApplicationPermissions.Except(granted, StringComparer.OrdinalIgnoreCase).ToList();
+    private List<string> Missing(IReadOnlyList<string> granted) => SetupService.MissingPermissions(options.Value, granted);
 
     /// <summary>
     /// If the organization could not be read during onboarding (e.g. permissions not yet effective), the tenant

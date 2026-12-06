@@ -26,7 +26,7 @@ Die Plattform legt bei der Einrichtung im **Heim-Tenant** eine eigene, mandanten
 | `AuditLog.Read.All` | Bericht „registrierte Methoden“ (`userRegistrationDetails`) für Rollout-Übersicht und Schutz von Admin-Konten, letzte Anmeldung (`signInActivity`) für die Erinnerung „Keys lange nicht benutzt“ |
 | `Organization.Read.All` | Name und Domänen des Tenants anzeigen, Tenant eindeutig zuordnen |
 
-`UserAuthenticationMethod.ReadWrite.All` ist das stärkste Recht: Wer die Plattform übernimmt, könnte in jedem angebundenen Tenant Anmeldemethoden ändern. Darum gehören die Plattform nicht offen ins Internet, Admins melden sich phishing-resistent an, kritische Aktionen verlangen eine frische Bestätigung, und alle Änderungen stehen im Audit-Log. Microsoft bietet inzwischen ein engeres Recht nur für Passkeys (`UserAuthMethod-Passkey.ReadWrite.All`); ob es für alle Funktionen reicht, wird geprüft ([Roadmap](ROADMAP.md)).
+`UserAuthenticationMethod.ReadWrite.All` ist das stärkste Recht: Wer die Plattform übernimmt, könnte in jedem angebundenen Tenant Anmeldemethoden ändern. Darum gehören die Plattform nicht offen ins Internet, Admins melden sich phishing-resistent an, kritische Aktionen verlangen eine frische Bestätigung, und alle Änderungen stehen im Audit-Log. Wer TAP und „Methoden entfernen“ nicht braucht, setzt `YLM_GRAPH_PERMISSIONS=passkeys`: Dann verlangt die Plattform statt dieses Rechts nur `UserAuthMethod-Passkey.ReadWrite.All` (Passkeys anlegen, lesen, löschen) und `UserAuthenticationMethod.Read.All` (Methoden lesen) und kann Passwörter, Telefonnummern oder Authenticator-Einträge nicht mehr ändern ([BETRIEB.md](BETRIEB.md), Einrichtung).
 
 ### Delegierte Berechtigungen
 

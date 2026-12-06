@@ -40,6 +40,10 @@ services:
       # Bei eingeschalteter Prüfung akzeptierte Anmeldemethoden (amr im Microsoft-Token, Komma-Liste).
       Ylm__PhishingResistantAmrValues__0: ${YLM_ACCEPTED_AMR:-fido}
       Ylm__AutoRenewAppCertificate: ${YLM_CERT_AUTO_RENEW:-true}
+      # Schlüsselschutz: verschlüsselt die Data-Protection-Schlüssel im Volume "data". Legt das Installationsskript an.
+      Ylm__DataProtectionKey: ${YLM_DATA_PROTECTION_KEY:-}
+      # Graph-Berechtigungen: full (Standard) oder passkeys (nur Passkey-Recht, ohne TAP und Entfernen anderer Methoden).
+      Ylm__GraphPermissionMode: ${YLM_GRAPH_PERMISSIONS:-full}
       # Weitere vertrauenswürdige Reverse Proxys/ZTNA-Connectoren mit öffentlicher Adresse (Komma-Liste, Standard: private Netze).
       Ylm__TrustedProxies__0: ${YLM_TRUSTED_PROXIES:-}
       # Monitoring: /metrics im Prometheus-Format, nur mit diesem Token (leer = aus). docs/BETRIEB.md, Überwachung.
@@ -85,6 +89,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       # Verschlüsselt die Sicherungen (dringend empfohlen). Passphrase zusätzlich im Passwortmanager ablegen.
       BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}
+      # Liegt verschlüsselten Sicherungen bei, damit eine Wiederherstellung nur die Passphrase braucht.
+      YLM_DATA_PROTECTION_KEY: ${YLM_DATA_PROTECTION_KEY:-}
       BACKUP_TIME: ${BACKUP_TIME:-02:30}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
       TZ: ${TZ:-Europe/Berlin}
