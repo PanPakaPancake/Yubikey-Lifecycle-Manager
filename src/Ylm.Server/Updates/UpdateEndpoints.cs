@@ -83,8 +83,11 @@ public static class UpdateEndpoints
             var activity = guard.Current();
             guard.EnsureIdle(body.Force);
             await updates.StartUpdateAsync(body.Version, ct);
-            await audit.WriteAsync(AuditService.User(user), AuditActions.UpdateStarted, details: new { from = UpdateService.CurrentVersion, to = body.Version ?? "latest",
-                forced = activity.Busy ? new { activity.RunningJobs, activity.PendingLetters } : null });
+            await audit.WriteAsync(AuditService.User(user), AuditActions.UpdateStarted, details: new
+            {
+                from = UpdateService.CurrentVersion, to = body.Version ?? "latest",
+                forced = activity.Busy ? new { activity.RunningJobs, activity.PendingLetters } : null
+            });
             return Results.Accepted();
         });
 
@@ -94,8 +97,11 @@ public static class UpdateEndpoints
             var activity = guard.Current();
             guard.EnsureIdle(force == true);
             await updates.StartRefreshAsync(ct);
-            await audit.WriteAsync(AuditService.User(user), AuditActions.UpdateStarted, details: new { kind = "security_refresh", version = UpdateService.CurrentVersion,
-                forced = activity.Busy ? new { activity.RunningJobs, activity.PendingLetters } : null });
+            await audit.WriteAsync(AuditService.User(user), AuditActions.UpdateStarted, details: new
+            {
+                kind = "security_refresh", version = UpdateService.CurrentVersion,
+                forced = activity.Busy ? new { activity.RunningJobs, activity.PendingLetters } : null
+            });
             return Results.Accepted();
         });
 

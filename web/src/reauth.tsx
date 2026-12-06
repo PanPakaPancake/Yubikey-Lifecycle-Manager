@@ -24,7 +24,7 @@ export function ReauthDialog({ loginKind }: { loginKind?: LoginKind }) {
       setOpen(true);
     }));
     return () => setReauthHandler(null);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- Handler nur einmal registrieren
 
   const finish = useCallback((ok: boolean) => {
     setOpen(false);
@@ -37,7 +37,7 @@ export function ReauthDialog({ loginKind }: { loginKind?: LoginKind }) {
   const passkey = () => action.run(async () => {
     const { requestId, options } = await api.post<{ requestId: string; options: Record<string, unknown> }>('/api/me/reauth/passkey/options');
     let response;
-    try { response = await getPasskey(options); } catch (e) { throw new Error(passkeyError(e)); }
+    try { response = await getPasskey(options); } catch (e) { throw new Error(passkeyError(e), { cause: e }); }
     await api.post('/api/me/reauth/passkey', { requestId, response });
     finish(true);
   });

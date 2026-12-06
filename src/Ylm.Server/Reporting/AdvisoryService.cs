@@ -67,13 +67,13 @@ public sealed class AdvisoryService(YlmDbContext db)
             L.T("Seriennummer"), L.T("Modell"), L.T("Reihe"), L.T("Firmware"), L.T("Status"), L.T("Nutzung"), L.T("Personen"), L.T("Verwahrer"), L.T("Behoben ab Firmware"), L.T("Empfehlung")];
         var rows = new List<object?[]>();
         foreach (var a in o.Advisories.Where(a => advisory is null || string.Equals(a.Id, advisory, StringComparison.OrdinalIgnoreCase)))
-        foreach (var k in a.Items)
-        {
-            rows.Add([a.Id, a.Title, a.Severity, a.AffectsFido ? L.T("ja") : L.T("nein"), .. (includeTenant ? new object?[] { k.TenantName } : []),
+            foreach (var k in a.Items)
+            {
+                rows.Add([a.Id, a.Title, a.Severity, a.AffectsFido ? L.T("ja") : L.T("nein"), .. (includeTenant ? new object?[] { k.TenantName } : []),
                 k.SerialNumber, k.Model, k.Series, k.FirmwareVersion, KeyLifecycle.DisplayName(Enum.Parse<KeyStatus>(k.Status)), UsageLabel(k.Usage),
                 string.Join(", ", k.People.Select(p => p.DisplayName is null ? p.UserPrincipalName : $"{p.DisplayName} ({p.UserPrincipalName})")),
                 k.Custodian, a.FixedIn, a.Recommendation]);
-        }
+            }
         return (header, rows);
     }
 

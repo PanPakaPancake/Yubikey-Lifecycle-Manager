@@ -34,15 +34,19 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Web bauen (Typprüfung)
+      - name: Web bauen (Typprüfung, Linter, Unit-Tests)
         working-directory: web
         run: |
           npm ci
           npm run i18n:check
+          npm run lint
+          npm test
           npm run build
       - name: Server-Übersetzungen prüfen
         run: node tools/i18n-check-server.mjs
-      - name: .NET bauen
+      - name: .NET-Formatierung (.editorconfig)
+        run: dotnet format whitespace YubikeyLifecycleManager.slnx --verify-no-changes
+      - name: .NET bauen (mit Sicherheits-Analyzern)
         run: dotnet build YubikeyLifecycleManager.slnx -c Release
       - name: Tests
         env:

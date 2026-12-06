@@ -167,24 +167,24 @@ public sealed class BrandingTests : IAsyncLifetime
         // Mit Firmenname, Logo und Kontakt: so wird der Brief am längsten und muss trotzdem auf eine Seite passen.
         await Json(await _owner.PutAsync("/api/branding/logo", new ByteArrayContent(Png)));
         foreach (var language in new[] { "de", "en" })
-        foreach (var forced in new[] { false, true })
-        {
-            await Json(await _owner.PutAsJsonAsync("/api/branding", new { companyName = "Muster IT GmbH", contact = "IT-Service · 0800 123 456", language }));
-            var res = await _owner.PostAsJsonAsync("/api/branding/letter/preview.pdf", new { layout = (object?)null, pinChangeForced = forced });
-            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-            var pdf = await res.Content.ReadAsByteArrayAsync();
-            Assert.Equal("%PDF", Encoding.ASCII.GetString(pdf[..4]));
-            if (!string.IsNullOrEmpty(dir))
+            foreach (var forced in new[] { false, true })
             {
-                Directory.CreateDirectory(dir);
-                var name = language == "en"
-                    ? (forced ? "PIN-letter-PIN-change-enforced.pdf" : "PIN-letter-change-PIN-yourself.pdf")
-                    : (forced ? "PIN-Brief-PIN-Wechsel-erzwungen.pdf" : "PIN-Brief-PIN-selbst-aendern.pdf");
-                await File.WriteAllBytesAsync(Path.Combine(dir, name), pdf);
+                await Json(await _owner.PutAsJsonAsync("/api/branding", new { companyName = "Muster IT GmbH", contact = "IT-Service · 0800 123 456", language }));
+                var res = await _owner.PostAsJsonAsync("/api/branding/letter/preview.pdf", new { layout = (object?)null, pinChangeForced = forced });
+                Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+                var pdf = await res.Content.ReadAsByteArrayAsync();
+                Assert.Equal("%PDF", Encoding.ASCII.GetString(pdf[..4]));
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                    var name = language == "en"
+                        ? (forced ? "PIN-letter-PIN-change-enforced.pdf" : "PIN-letter-change-PIN-yourself.pdf")
+                        : (forced ? "PIN-Brief-PIN-Wechsel-erzwungen.pdf" : "PIN-Brief-PIN-selbst-aendern.pdf");
+                    await File.WriteAllBytesAsync(Path.Combine(dir, name), pdf);
+                }
+                using (var doc = PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(pdf), PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import))
+                    Assert.Equal(1, doc.PageCount); // der Standardbrief passt auf eine Seite, auch auf Englisch
             }
-            using (var doc = PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(pdf), PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import))
-                Assert.Equal(1, doc.PageCount); // der Standardbrief passt auf eine Seite, auch auf Englisch
-        }
     }
 
     [Fact]

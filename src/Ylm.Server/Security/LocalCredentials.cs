@@ -52,7 +52,10 @@ public static class Totp
     {
         Span<byte> counter = stackalloc byte[8];
         System.Buffers.Binary.BinaryPrimitives.WriteInt64BigEndian(counter, step);
+        // TOTP nach RFC 6238 mit HMAC-SHA1: so erwarten es alle Authenticator-Apps; als HMAC ist SHA1 hier nicht schwach.
+#pragma warning disable CA5350
         var hash = HMACSHA1.HashData(secret, counter);
+#pragma warning restore CA5350
         var offset = hash[^1] & 0x0f;
         var value = ((hash[offset] & 0x7f) << 24) | (hash[offset + 1] << 16) | (hash[offset + 2] << 8) | hash[offset + 3];
         return (value % 1_000_000).ToString("D6");
