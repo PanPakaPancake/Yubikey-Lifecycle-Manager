@@ -26,6 +26,8 @@ public sealed class EndpointAuthorizationTests : IDisposable
         "GET /api/me",                          // antwortet selbst mit 401 und setupComplete
         "GET /api/public/branding*",            // Logo und Farben für Anmeldeseite und Passkey-Infoseiten
         "POST /api/agent/pair",                 // Kopplungscode, Ratenbegrenzung
+        "GET /api/key-confirmations/{token}",   // Bestandsbestätigung per Link, Token im Fragment, Ratenbegrenzung
+        "POST /api/key-confirmations/{token}",
         "* /api/setup/*",                       // nur vor Abschluss der Einrichtung, mit Setup-Token
         "GET /auth/*",
         "POST /auth/*",

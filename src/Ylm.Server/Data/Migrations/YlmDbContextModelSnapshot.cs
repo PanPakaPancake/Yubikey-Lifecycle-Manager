@@ -430,6 +430,54 @@ namespace Ylm.Server.Data.Migrations
                     b.ToTable("integration_state", (string)null);
                 });
 
+            modelBuilder.Entity("Ylm.Server.Data.KeyConfirmation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AnsweredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByName")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("KeyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool?>("Present")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KeyId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("key_confirmations", (string)null);
+                });
+
             modelBuilder.Entity("Ylm.Server.Data.KeyRegistration", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1037,6 +1085,50 @@ namespace Ylm.Server.Data.Migrations
                     b.ToTable("report_schedules", (string)null);
                 });
 
+            modelBuilder.Entity("Ylm.Server.Data.RolloutMetric", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ActiveKeys")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ClassicMfa")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int>("NoMfa")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OtherPasskey")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SecurityKey")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("TargetDefined")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Users")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Day")
+                        .IsUnique();
+
+                    b.ToTable("rollout_metrics", (string)null);
+                });
+
             modelBuilder.Entity("Ylm.Server.Data.SmtpSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -1083,6 +1175,9 @@ namespace Ylm.Server.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("CustodianCheckDays")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset?>("DataDeletionDueAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1125,6 +1220,9 @@ namespace Ylm.Server.Data.Migrations
                     b.Property<string>("ProtectedGroups")
                         .IsRequired()
                         .HasColumnType("jsonb");
+
+                    b.Property<bool>("RemindCustodianCheck")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("RemindLeavers")
                         .HasColumnType("boolean");
@@ -1346,6 +1444,9 @@ namespace Ylm.Server.Data.Migrations
                     b.Property<string>("Custodian")
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("CustodianConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("CustomFields")
                         .IsRequired()
                         .HasColumnType("jsonb");
@@ -1481,6 +1582,21 @@ namespace Ylm.Server.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Ylm.Server.Data.KeyConfirmation", b =>
+                {
+                    b.HasOne("Ylm.Server.Data.YubiKey", null)
+                        .WithMany()
+                        .HasForeignKey("KeyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Ylm.Server.Data.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Ylm.Server.Data.KeyRegistration", b =>
                 {
                     b.HasOne("Ylm.Server.Data.YubiKey", "Key")
@@ -1564,6 +1680,15 @@ namespace Ylm.Server.Data.Migrations
                 });
 
             modelBuilder.Entity("Ylm.Server.Data.ReminderState", b =>
+                {
+                    b.HasOne("Ylm.Server.Data.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ylm.Server.Data.RolloutMetric", b =>
                 {
                     b.HasOne("Ylm.Server.Data.Tenant", null)
                         .WithMany()

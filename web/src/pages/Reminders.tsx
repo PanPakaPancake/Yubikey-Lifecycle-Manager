@@ -8,7 +8,7 @@ import { useTenant } from '../tenant';
 import { Icon, type IconName } from '../icons';
 import { tr } from '../i18n';
 
-export type ReminderKind = 'UnusedKey' | 'NoSpareKey' | 'Leaver' | 'RetiredWithPasskey';
+export type ReminderKind = 'UnusedKey' | 'NoSpareKey' | 'Leaver' | 'RetiredWithPasskey' | 'CustodianCheck';
 
 export interface ReminderItem {
   kind: ReminderKind; tenantId: string; tenantName: string; subject: string;
@@ -17,7 +17,7 @@ export interface ReminderItem {
   since?: string | null; detail: string; firstSeenAt?: string | null;
   dismissed: boolean; dismissedByName?: string | null; dismissedAt?: string | null; dismissNote?: string | null; batchId?: string | null;
 }
-export interface ReminderTenant { tenantId: string; tenantName: string; unusedKeys: boolean; unusedKeyDays: number; noSpareKey: boolean; leavers: boolean; retiredWithPasskey: boolean; createTodos: boolean }
+export interface ReminderTenant { tenantId: string; tenantName: string; unusedKeys: boolean; unusedKeyDays: number; noSpareKey: boolean; leavers: boolean; retiredWithPasskey: boolean; createTodos: boolean; custodianCheck: boolean; custodianCheckDays: number }
 export interface ReminderOverview { tenants: ReminderTenant[]; counts: { kind: ReminderKind; count: number }[]; items: ReminderItem[]; keysWithoutUsageDate: number }
 
 /** Texte je Art, auch für den Handlungsbedarf auf der Übersicht. */
@@ -38,6 +38,10 @@ export const reminderKinds: { kind: ReminderKind; id: string; icon: IconName; ti
     action: (n) => tr("{n} Person(en) ohne Ersatz-Key", { n }),
     what: tr("Die Person hat genau einen persönlichen Key. Geht er verloren, kommt sie nur noch mit einem befristeten Zugriffspass (TAP) hinein."),
     todo: tr("Einen zweiten Key registrieren und getrennt aufbewahren lassen.") },
+  { kind: 'CustodianCheck', id: 'bestand', icon: 'box', title: tr("Bestandsbestätigung fällig"), setting: 'custodianCheck',
+    action: (n) => tr("{n} geteilte(r) oder Breakglass-Key(s) ohne aktuelle Bestandsbestätigung", { n }),
+    what: tr("Der Verwahrer hat länger als die eingestellte Zeit nicht bestätigt, dass der Key noch vorhanden ist."),
+    todo: tr("Am Key „Bestätigen …“ öffnen und dem Verwahrer einen Link schicken, oder selbst nachsehen und bestätigen.") },
 ];
 
 /**
@@ -81,7 +85,7 @@ export default function RemindersPage() {
       {data && active.length === 0 && (
         <Empty>
           {tenant ? tr("Für diesen Tenant sind keine Erinnerungen eingeschaltet.") : tr("Für keinen Tenant sind Erinnerungen eingeschaltet.")}{' '}
-          {tr("Sie sind optional und lassen sich einzeln einschalten: Keys lange nicht benutzt, Personen ohne Ersatz-Key, ausgeschiedene Personen mit aktivem Key und gesperrte Keys, deren Passkey in Entra noch angemeldet ist.")}{' '}
+          {tr("Sie sind optional und lassen sich einzeln einschalten: Keys lange nicht benutzt, Personen ohne Ersatz-Key, ausgeschiedene Personen mit aktivem Key, gesperrte Keys, deren Passkey in Entra noch angemeldet ist, und die regelmäßige Bestandsbestätigung geteilter und Breakglass-Keys.")}{' '}
           {tenant ? <Link to="/tenant#erinnerungen">{tr("Zu den Tenant-Einstellungen")}</Link> : tr("Wählen Sie dazu oben einen Tenant und öffnen Sie die Tenant-Einstellungen.")}
         </Empty>
       )}
@@ -134,7 +138,7 @@ function ReminderSection({ k, items, allTenants, editable, note, onDismiss, onRe
       {items.length === 0 ? <Empty>{tr("Nichts offen.")}</Empty> : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>{tr("Person")}</th><th>{tr("Key")}</th><th>{k.kind === 'UnusedKey' ? tr("Zuletzt benutzt") : k.kind === 'RetiredWithPasskey' ? tr("Status seit") : k.kind === 'Leaver' ? tr("Entfernt am") : tr("Registriert")}</th><th>{tr("Hinweis")}</th>{allTenants && <th>{tr("Tenant")}</th>}<th /></tr></thead>
+            <thead><tr><th>{k.kind === 'CustodianCheck' ? tr("Verwahrer") : tr("Person")}</th><th>{tr("Key")}</th><th>{k.kind === 'UnusedKey' ? tr("Zuletzt benutzt") : k.kind === 'RetiredWithPasskey' ? tr("Status seit") : k.kind === 'Leaver' ? tr("Entfernt am") : k.kind === 'CustodianCheck' ? tr("Bestätigt bzw. ausgegeben") : tr("Registriert")}</th><th>{tr("Hinweis")}</th>{allTenants && <th>{tr("Tenant")}</th>}<th /></tr></thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.tenantId + i.kind + i.subject} className={i.dismissed ? 'rem-dismissed' : undefined}>

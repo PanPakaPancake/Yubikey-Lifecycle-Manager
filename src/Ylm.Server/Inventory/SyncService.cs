@@ -201,6 +201,21 @@ public sealed class BackgroundJobs(IServiceScopeFactory scopes, IOptions<YlmOpti
             }
         }
 
+        // Tageswerte der Rollout-Übersicht (Verlauf und PDF-Nachweis), einmal je Tenant und Tag.
+        foreach (var t in due)
+        {
+            using var s = scopes.CreateScope();
+            try
+            {
+                var sdb = s.ServiceProvider.GetRequiredService<YlmDbContext>();
+                await Ylm.Server.Rollout.RolloutMetrics.CaptureIfDueAsync(sdb, s.ServiceProvider.GetRequiredService<Ylm.Server.Rollout.RolloutService>(), t, now, ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                logger.LogInformation("Rollout-Tageswert für {Tenant} nicht gespeichert: {Message}", t.DisplayName, ex.Message);
+            }
+        }
+
         try
         {
             using var c = scopes.CreateScope();

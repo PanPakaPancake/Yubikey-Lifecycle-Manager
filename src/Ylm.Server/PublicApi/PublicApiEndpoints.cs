@@ -139,7 +139,7 @@ public static class PublicApiEndpoints
         {
             var tenantIds = await ScopeAsync(p, db, tenant);
             return TypedResults.Ok(await reminders.BuildAsync(tenantIds));
-        }).WithTags("Berichte").WithSummary("Lebenszyklus-Erinnerungen").WithDescription($"Offene Erinnerungen der Tenants, die sie eingeschaltet haben: Keys lange nicht benutzt (UnusedKey), Personen ohne Ersatz-Key (NoSpareKey), ausgeschiedene Personen mit aktivem Key (Leaver), gesperrte oder ausgemusterte Keys mit Passkey in Entra (RetiredWithPasskey). Ausgeblendete Erinnerungen fehlen.{tenantHint}").RequireScope(ApiScopes.ReportsRead);
+        }).WithTags("Berichte").WithSummary("Lebenszyklus-Erinnerungen").WithDescription($"Offene Erinnerungen der Tenants, die sie eingeschaltet haben: Keys lange nicht benutzt (UnusedKey), Personen ohne Ersatz-Key (NoSpareKey), ausgeschiedene Personen mit aktivem Key (Leaver), gesperrte oder ausgemusterte Keys mit Passkey in Entra (RetiredWithPasskey), fällige Bestandsbestätigung geteilter und Breakglass-Keys (CustodianCheck). Ausgeblendete Erinnerungen fehlen.{tenantHint}").RequireScope(ApiScopes.ReportsRead);
 
         g.MapGet("/summary", async (ClaimsPrincipal p, string? tenant, DashboardService dash, YlmDbContext db) =>
         {

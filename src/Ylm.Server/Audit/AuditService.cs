@@ -101,6 +101,10 @@ public static class AuditActions
     public const string ReminderNoSpareKey = "reminder.no_spare_key";
     public const string ReminderLeavers = "reminder.leavers";
     public const string ReminderRetiredWithPasskey = "reminder.retired_with_passkey";
+    public const string ReminderCustodianCheck = "reminder.custodian_check";
+    public const string KeyConfirmationRequested = "key.confirmation_requested";
+    public const string KeyCustodianConfirmed = "key.custodian_confirmed";
+    public const string KeyReportedMissing = "key.reported_missing";
     public const string ReminderDismissed = "reminder.dismissed";
     public const string ReminderRestored = "reminder.restored";
     public const string AuditAnchor = "audit.anchor";

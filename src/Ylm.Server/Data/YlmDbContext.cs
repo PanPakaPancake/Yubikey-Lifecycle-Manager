@@ -38,6 +38,8 @@ public sealed class YlmDbContext(DbContextOptions<YlmDbContext> options) : DbCon
     public DbSet<ReportSchedule> ReportSchedules => Set<ReportSchedule>();
     public DbSet<Branding> Brandings => Set<Branding>();
     public DbSet<ReminderState> ReminderStates => Set<ReminderState>();
+    public DbSet<KeyConfirmation> KeyConfirmations => Set<KeyConfirmation>();
+    public DbSet<RolloutMetric> RolloutMetrics => Set<RolloutMetric>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -211,6 +213,24 @@ public sealed class YlmDbContext(DbContextOptions<YlmDbContext> options) : DbCon
             e.ToTable("reminder_states");
             e.HasIndex(x => new { x.TenantId, x.Kind, x.Subject }).IsUnique();
             e.Property(x => x.Subject).HasMaxLength(200);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<KeyConfirmation>(e =>
+        {
+            e.ToTable("key_confirmations");
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => x.KeyId);
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+            e.Property(x => x.Comment).HasMaxLength(500);
+            e.HasOne<YubiKey>().WithMany().HasForeignKey(x => x.KeyId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<RolloutMetric>(e =>
+        {
+            e.ToTable("rollout_metrics");
+            e.HasIndex(x => new { x.TenantId, x.Day }).IsUnique();
             e.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
         });
 

@@ -170,8 +170,11 @@ public sealed class Tenant
     public bool RemindRetiredWithPasskey { get; set; }
     /// <summary>Personen ohne Ersatz-Key automatisch in einen Stapel (Anfrage „Ersatz-Keys“) eintragen.</summary>
     public bool ReminderCreateTodos { get; set; }
+    /// <summary>Geteilte und Breakglass-Keys melden, deren Verwahrer den Bestand länger als <see cref="CustodianCheckDays"/> Tage nicht bestätigt hat.</summary>
+    public bool RemindCustodianCheck { get; set; }
+    public int CustodianCheckDays { get; set; } = 90;
 
-    public bool AnyReminderEnabled => RemindUnusedKeys || RemindNoSpareKey || RemindLeavers || RemindRetiredWithPasskey;
+    public bool AnyReminderEnabled => RemindUnusedKeys || RemindNoSpareKey || RemindLeavers || RemindRetiredWithPasskey || RemindCustodianCheck;
 }
 
 public sealed class YubiKey
@@ -202,6 +205,8 @@ public sealed class YubiKey
     public DateTimeOffset? IdentifiedAt { get; set; }
     /// <summary>Von Hand nacherfasst (Seriennummer, Firmware, Modell eingetippt, nicht vom Key ausgelesen). Bleibt gesetzt, bis ein Agent den Key ausliest.</summary>
     public bool IdentifiedManually { get; set; }
+    /// <summary>Letzte Bestätigung, dass der Key beim Verwahrer vorhanden ist (per Link oder von einem Admin eingetragen).</summary>
+    public DateTimeOffset? CustodianConfirmedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset StatusChangedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -635,6 +640,8 @@ public enum ReminderKind
     Leaver = 2,
     /// <summary>Key gesperrt oder ausgemustert, Passkey in Entra aber noch vorhanden.</summary>
     RetiredWithPasskey = 3,
+    /// <summary>Geteilter oder Breakglass-Key, dessen Vorhandensein lange nicht bestätigt wurde.</summary>
+    CustodianCheck = 4,
 }
 
 /// <summary>
@@ -654,4 +661,41 @@ public sealed class ReminderState
     public string? DismissNote { get; set; }
     /// <summary>Stapel (Anfrage), in den die Person für einen Ersatz-Key eingetragen wurde.</summary>
     public Guid? BatchId { get; set; }
+}
+
+/// <summary>
+/// Bestandsbestätigung per Link: Der Verwahrer eines geteilten oder Breakglass-Keys bestätigt ohne Anmeldung,
+/// dass der Key noch vorhanden ist (oder meldet ihn als fehlend). Gespeichert wird nur der Hash des Links.
+/// </summary>
+public sealed class KeyConfirmation
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid KeyId { get; set; }
+    public Guid TenantId { get; set; }
+    public string TokenHash { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset ExpiresAt { get; set; }
+    public string? CreatedByName { get; set; }
+    public DateTimeOffset? AnsweredAt { get; set; }
+    /// <summary>true = vorhanden, false = fehlt.</summary>
+    public bool? Present { get; set; }
+    public string? Comment { get; set; }
+}
+
+/// <summary>Tageswerte der Rollout-Übersicht je Tenant (Verlauf und PDF-Nachweis).</summary>
+public sealed class RolloutMetric
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public DateOnly Day { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    /// <summary>Gezählt werden aktive Mitglieder (keine Gäste), bei festgelegter Zielgruppe nur diese.</summary>
+    public int Users { get; set; }
+    public int SecurityKey { get; set; }
+    public int OtherPasskey { get; set; }
+    public int ClassicMfa { get; set; }
+    public int NoMfa { get; set; }
+    /// <summary>Aktive Keys im Inventar des Tenants an diesem Tag.</summary>
+    public int ActiveKeys { get; set; }
+    public bool TargetDefined { get; set; }
 }

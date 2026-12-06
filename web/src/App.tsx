@@ -21,6 +21,7 @@ import { LanguageToggle } from './language';
 const SetupPage = lazy(() => import('./pages/Setup'));
 const SetupCallbackPage = lazy(() => import('./pages/SetupCallback'));
 const AccountSetupPage = lazy(() => import('./pages/AccountSetup'));
+const CustodyConfirmPage = lazy(() => import('./pages/CustodyConfirm'));
 const AccountPage = lazy(() => import('./pages/Account'));
 const KeysPage = lazy(() => import('./pages/Keys'));
 const AdvisoriesPage = lazy(() => import('./pages/Advisories'));
@@ -82,6 +83,8 @@ export default function App() {
   if (!me.setupComplete && location.pathname === '/' && /[?&](code|error)=/.test(location.search) && /[?&]state=/.test(location.search)) return <SetupCallbackPage />;
   if (location.pathname.startsWith('/setup')) return <SetupPage />;
   if (location.pathname.startsWith('/account-setup')) return <AccountSetupPage />;
+  // Bestandsbestätigung per Link für Verwahrer: immer ohne App-Rahmen, auch wenn jemand angemeldet ist.
+  if (location.pathname === '/bestand') return <CustodyConfirmPage />;
   if (!me.authenticated) {
     if (!me.setupComplete && location.pathname !== '/login') return <Navigate to="/setup" replace />;
     return <AuthContext.Provider value={{ me, reload }}><LoginPage setupComplete={me.setupComplete} /></AuthContext.Provider>;
