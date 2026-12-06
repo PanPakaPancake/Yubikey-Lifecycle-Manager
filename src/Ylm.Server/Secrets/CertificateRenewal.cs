@@ -230,14 +230,14 @@ public static class CertificateEndpoints
         {
             var user = await cu.RequireAsync(Permission.ManageSettings);
             return Results.Ok(await renewal.RenewAsync(AuditService.User(user), ct));
-        });
+        }).RequireRecentSignIn();
         // Fallback von Hand: Zertifikat vorbereiten, .cer herunterladen, in Entra hochladen, aktivieren.
         g.MapPost("/prepare", async (CurrentUser cu, CertificateRenewalService renewal, CancellationToken ct) =>
         {
             await cu.RequireAsync(Permission.ManageSettings);
             await renewal.PrepareManualAsync(ct);
             return Results.Ok(await renewal.StatusAsync(ct));
-        });
+        }).RequireRecentSignIn();
         g.MapGet("/next.cer", async (CurrentUser cu, AppCertificateService certificates, CancellationToken ct) =>
         {
             await cu.RequireAsync(Permission.ManageSettings);
@@ -251,12 +251,12 @@ public static class CertificateEndpoints
                 throw ApiException.Conflict("certificate_not_accepted",
                     L.T("Entra nimmt das neue Zertifikat noch nicht an. Ist es in der App-Registrierung unter „Zertifikate und Geheimnisse“ hochgeladen? Nach dem Hochladen kann es ein bis zwei Minuten dauern."));
             return Results.Ok(await renewal.StatusAsync(ct));
-        });
+        }).RequireRecentSignIn();
         g.MapDelete("/next", async (CurrentUser cu, CertificateRenewalService renewal, CancellationToken ct) =>
         {
             await cu.RequireAsync(Permission.ManageSettings);
             await renewal.DiscardNextAsync(ct);
             return Results.NoContent();
-        });
+        }).RequireRecentSignIn();
     }
 }

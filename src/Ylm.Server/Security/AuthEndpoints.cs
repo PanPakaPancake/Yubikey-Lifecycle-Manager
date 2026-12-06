@@ -62,7 +62,7 @@ public static class AuthEndpoints
                 user.LastLoginAt = DateTimeOffset.UtcNow;
                 audit.Add(AuditService.User(user), AuditActions.Login, details: new { mode = "development" });
                 await db.SaveChangesAsync();
-                await ctx.SignInAsync(AuthSchemes.Cookie, PlatformSignIn.BuildPrincipal(user, "Development"));
+                await ctx.SignInAsync(AuthSchemes.Cookie, PlatformSignIn.BuildPrincipal(user, "Development", ctx.RequestServices.GetService<TimeProvider>()));
                 return Results.Ok(new { user.Id, user.Upn, Role = user.Role.ToString() });
             }).AllowAnonymous();
         }
