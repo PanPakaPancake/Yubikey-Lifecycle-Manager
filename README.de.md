@@ -60,11 +60,15 @@ Alle Varianten, Datensicherung, Updates und Umzug: [Betrieb und Installation](do
 ## Dokumentation
 
 - [Demo mit Beispieldaten](docs/DEMO.md)
-- [Projektplanung](docs/PLANUNG.md)
 - [Installationsanleitung mit Bildern](docs/INSTALLATION.md)
 - [Betrieb und Installation](docs/BETRIEB.md)
-- [Testanleitung V1 (Praxistest mit Tenant und YubiKey)](docs/TESTANLEITUNG-V1.md)
+- [Berechtigungen und Datenschutz](docs/BERECHTIGUNGEN-DATENSCHUTZ.md)
 - [Signierung des Agents (SignPath)](docs/SIGNIERUNG.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Versionsverlauf](CHANGELOG.md)
+- [PDFsharp: Version und Lizenz](docs/PDFSHARP.md)
+- Archiv (nicht mehr gepflegt): [ursprüngliche Projektplanung](docs/archiv/PLANUNG.md), [Testanleitung V1 als Prüfliste für einen Praxistest](docs/archiv/TESTANLEITUNG-V1.md)
+- English: [Installation](docs/en/INSTALLATION.md), [Operations](docs/en/OPERATIONS.md), [Permissions and privacy](docs/en/PERMISSIONS-PRIVACY.md), [Signing](docs/en/SIGNING.md)
 
 ## Projektstruktur
 
