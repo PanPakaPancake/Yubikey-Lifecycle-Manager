@@ -1121,5 +1121,6 @@
  "Der Stapel ist bereits abgeschlossen oder abgebrochen.": "The batch is already completed or cancelled.",
  "In der Plattform übersprungen": "Skipped in the platform",
  "Ersatz-Keys (Erinnerung)": "Spare keys (reminder)",
- "Personen mit nur einem Key: einen zweiten Key registrieren und getrennt aufbewahren lassen.": "People with only one key: register a second key and have it stored separately."
+ "Personen mit nur einem Key: einen zweiten Key registrieren und getrennt aufbewahren lassen.": "People with only one key: register a second key and have it stored separately.",
+ "Gerade laufen {0} Vorgänge mit dem Agent und {1} PIN-Briefe sind noch nicht heruntergeladen. Ein Neustart bricht die Vorgänge ab und löscht die PIN-Briefe (PINs werden nicht gespeichert); die betroffenen Keys müssten zurückgesetzt werden.": "{0} operations with the agent are running and {1} PIN letters have not been downloaded yet. A restart aborts the operations and deletes the PIN letters (PINs are never stored); the affected keys would have to be reset."
 }

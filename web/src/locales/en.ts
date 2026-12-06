@@ -2351,6 +2351,13 @@ const en: Record<string, string> = {
   "In Stapel eingetragen": "Added to batch",
   "Diese Personen automatisch in einen Stapel eintragen": "Automatically add these people to a batch",
   "Landet im Stapel „Ersatz-Keys (Erinnerung)“ unter Registrieren → Stapel und erledigt sich je Person, sobald sie einen zweiten Key bekommt.": "Goes into the batch “Spare keys (reminder)” under Register → Batch and is done per person as soon as they get a second key.",
+  "Die Plattform ist dabei kurz nicht erreichbar.": "The platform will be unavailable for a short time.",
+  "Gerade laufen {jobs} Vorgänge mit dem Agent und {letters} PIN-Briefe sind noch nicht heruntergeladen. Ein Neustart bricht die Vorgänge ab und löscht die PIN-Briefe; die betroffenen Keys müssten zurückgesetzt werden.": "{jobs} operations with the agent are running and {letters} PIN letters have not been downloaded yet. A restart aborts the operations and deletes the PIN letters; the affected keys would have to be reset.",
+  "Trotzdem aktualisieren": "Update anyway",
+  "Trotzdem einspielen": "Install anyway",
+  "Neustart": "Restart",
+  "besser später": "better later",
+  "{jobs} laufende Vorgänge, {letters} PIN-Briefe noch nicht heruntergeladen. Die nächtlichen Sicherheitsupdates warten darauf bis zu 4 Stunden.": "{jobs} running operations, {letters} PIN letters not downloaded yet. The nightly security updates wait up to 4 hours for them.",
 };
 
 export default en;

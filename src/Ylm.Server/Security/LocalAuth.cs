@@ -46,8 +46,8 @@ public sealed class LocalAuthService(
         }
         return new Fido2(new Fido2Configuration
         {
-            ServerDomain = rpId,
-            ServerName = "YubiKey Lifecycle Manager",
+            RPID = rpId,
+            RPName = "YubiKey Lifecycle Manager",
             Origins = origins,
             TimestampDriftTolerance = 300_000,
         });

@@ -10,6 +10,9 @@ Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:
 ## 0.14.4 · 2026-12-05
 - Verbessert: Neue Reihenfolge im Kundenmenü: Übersicht, Rollout Übersicht, Inventar, Registrieren, Tenant-Einstellungen, Sicherheitshinweise, Audit-Log. „Freigaben“ (nur mit Vier-Augen-Freigabe) und „Erinnerungen“ (nur wenn ein Tenant sie nutzt) stehen zwischen „Registrieren“ und „Tenant-Einstellungen“.
 - Behoben: Auf der Übersicht sitzt der animierte YubiKey samt Leuchten jetzt vollständig und mittig im rechten Bereich der Begrüßungskachel, statt unten rechts abgeschnitten zu sein oder die Abkürzungen zu überdecken. Ist die Kachel zu schmal, wird der Key ausgeblendet. Auch die Symbole in den Kennzahl-Kacheln (Keys aktiv, Im Lager, Sicherheitshinweise) stehen jetzt ganz in der Kachel.
+- Sicherheit: Update auf Fido2 4.3.3 (zusätzliche Prüfungen bei der Passkey-Anmeldung) sowie neuere Versionen von Npgsql und Yubico-SDK.
+- Verbessert: Die Registrierung im Auftrag nutzt jetzt die stabile Schnittstelle von Microsoft Graph (v1.0) statt der Beta-Version. Wo eine Microsoft-Cloud v1.0 noch nicht anbietet, weicht die Plattform automatisch auf beta aus.
+- Behoben: Ein Update oder die Sicherheitsupdates der Container konnten PIN-Briefe löschen, die noch niemand heruntergeladen hatte (PINs werden nie gespeichert, die Keys mussten dann zurückgesetzt werden). Solange Registrierungen laufen oder PIN-Briefe offen sind, fragt die Plattform jetzt nach und startet erst nach Bestätigung neu. Die nächtlichen Sicherheitsupdates warten in diesem Fall bis zu 4 Stunden.
 
 ## 0.14.3 · 2026-12-01
 - Neu: Nacherfassen geht jetzt auch von Hand, ohne Agent und ohne den Key am PC (Nacherfassen → „Manuell eintragen“). Seriennummer und Firmware kommen z. B. aus Yubico Authenticator beim Nutzer, das Modell ist mit dem Wert aus Entra vorbelegt. Der Weg per Agent bleibt der empfohlene.

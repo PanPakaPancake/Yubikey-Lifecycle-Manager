@@ -64,6 +64,7 @@ builder.Services.AddSingleton<AgentRegistry>();
 builder.Services.AddSingleton<AgentGateway>();
 builder.Services.AddSingleton<JobStore>();
 builder.Services.AddSingleton<PinLetterStore>();
+builder.Services.AddSingleton<RestartGuard>();
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<PlatformSignIn>();
