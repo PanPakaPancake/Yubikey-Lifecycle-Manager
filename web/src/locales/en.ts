@@ -2351,6 +2351,14 @@ const en: Record<string, string> = {
   "In Stapel eingetragen": "Added to batch",
   "Diese Personen automatisch in einen Stapel eintragen": "Automatically add these people to a batch",
   "Landet im Stapel „Ersatz-Keys (Erinnerung)“ unter Registrieren → Stapel und erledigt sich je Person, sobald sie einen zweiten Key bekommt.": "Goes into the batch “Spare keys (reminder)” under Register → Batch and is done per person as soon as they get a second key.",
+  "Schlüsselschutz": "Key protection",
+  "Mit diesen Schlüsseln verschlüsselt die Plattform App-Zertifikat, SMTP-Passwort und Webhook-Secrets im Datenordner. Ist der Schutz an, reicht der Datenordner oder eine unverschlüsselte Sicherung allein nicht, um sie zu lesen.": "The platform uses these keys to encrypt the app certificate, SMTP password and webhook secrets in the data folder. With protection on, the data folder or an unencrypted backup alone is not enough to read them.",
+  "An": "On",
+  "Teilweise": "Partial",
+  "Aus": "Off",
+  "{n} von {total} unverschlüsselt": "{n} of {total} unencrypted",
+  "{total} verschlüsselt": "{total} encrypted",
+  "YLM_DATA_PROTECTION_KEY ist nicht gesetzt. Das Installationsskript einmal erneut ausführen, es ergänzt den Wert in .env; beim nächsten Start verschlüsselt die Plattform die vorhandenen Schlüssel.": "YLM_DATA_PROTECTION_KEY is not set. Run the installation script once more; it adds the value to .env, and on the next start the platform encrypts the existing keys.",
 };
 
 export default en;

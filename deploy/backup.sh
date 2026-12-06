@@ -16,6 +16,9 @@
 # Mit BACKUP_PASSPHRASE (in .env) wird das Archiv verschlüsselt: ylm-JJJJMMTT-HHMMSS.tar.gz.enc
 # (AES-256-CBC, Schlüssel per PBKDF2-SHA256 mit 600 000 Runden, OpenSSL-Format). Die Passphrase gehört zusätzlich
 # in einen Passwortmanager: Ohne sie lässt sich keine Sicherung mehr einspielen.
+# Ist YLM_DATA_PROTECTION_KEY gesetzt (Schlüsselschutz), liegt er nur verschlüsselten Sicherungen bei (dp-key.txt),
+# damit eine Wiederherstellung auf einem neuen Rechner allein mit der Passphrase gelingt. Unverschlüsselte Sicherungen
+# enthalten ihn nicht: Dann muss der Wert aus der alten .env übernommen werden.
 # Von Hand entschlüsseln: openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in DATEI.enc -out DATEI.tar.gz
 set -eu
 
@@ -23,6 +26,7 @@ DIR=/backups
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-14}"
 AT="${BACKUP_TIME:-02:30}"
 PASSPHRASE="${BACKUP_PASSPHRASE:-}"
+DP_KEY="${YLM_DATA_PROTECTION_KEY:-}"
 export PGHOST=db PGUSER=ylm PGDATABASE=ylm PGPASSWORD="${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt}"
 umask 077
 
@@ -49,7 +53,10 @@ backup() {
 	if [ -n "$PASSPHRASE" ]; then
 		need_openssl
 		name="$name.enc"
-		tar -C "$tmp" -czf - db.dump data.tar created.txt | encrypt > "$DIR/.ylm-$ts.part"
+		files="db.dump data.tar created.txt"
+		if [ -n "$DP_KEY" ]; then printf '%s\n' "$DP_KEY" > "$tmp/dp-key.txt"; files="$files dp-key.txt"; fi
+		# shellcheck disable=SC2086 # Dateiliste absichtlich aufgeteilt
+		tar -C "$tmp" -czf - $files | encrypt > "$DIR/.ylm-$ts.part"
 	else
 		tar -C "$tmp" -czf "$DIR/.ylm-$ts.part" db.dump data.tar created.txt
 	fi
@@ -93,6 +100,11 @@ restore() {
 	log "Spiele Volume data ein ..."
 	find /data -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 	tar -C /data -xpf "$tmp/data.tar"
+	if [ -f "$tmp/dp-key.txt" ] && [ "$(cat "$tmp/dp-key.txt")" != "$DP_KEY" ]; then
+		log "Wichtig: Die Sicherung nutzt einen anderen Schlüsselschutz als diese Installation. Vor dem Start in .env eintragen:"
+		log "  YLM_DATA_PROTECTION_KEY=$(cat "$tmp/dp-key.txt")"
+		log "Danach: docker compose up -d"
+	fi
 	log "Wiederhergestellt aus $(basename "$file") (erstellt $(cat "$tmp/created.txt" 2>/dev/null || echo unbekannt)). Jetzt: docker compose start server"
 }
 

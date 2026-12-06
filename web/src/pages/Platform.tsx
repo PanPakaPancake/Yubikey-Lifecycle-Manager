@@ -69,6 +69,7 @@ export default function PlatformPage() {
       {tab === 'security' && <>
         <LoginSettingsCard />
         <AppCertificateCard />
+        <KeyProtectionCard />
       </>}
       {tab === 'updates' && <UpdatesCard />}
       {tab === 'api' && <>
@@ -332,6 +333,24 @@ export type CertificateStatus = {
 
 const certTone = { ok: 'ok', warning: 'warn', critical: 'error', expired: 'error', missing: 'neutral' } as const;
 const certLabel = { ok: tr("Gültig"), warning: tr("Läuft bald ab"), critical: tr("Läuft in Kürze ab"), expired: tr("Abgelaufen"), missing: tr("Nicht vorhanden") } as const;
+
+/** Schlüsselschutz: Data-Protection-Schlüssel im Datenordner mit YLM_DATA_PROTECTION_KEY aus .env verschlüsselt. */
+function KeyProtectionCard() {
+  const { data } = useApi<{ enabled: boolean; fingerprint?: string | null; keys: number; unprotected: number }>('/api/platform/key-protection');
+  if (!data) return null;
+  const ok = data.enabled && data.unprotected === 0;
+  return (
+    <Card title={<span id="key-protection">{tr("Schlüsselschutz")}</span>}>
+      <p className="small muted">{tr("Mit diesen Schlüsseln verschlüsselt die Plattform App-Zertifikat, SMTP-Passwort und Webhook-Secrets im Datenordner. Ist der Schutz an, reicht der Datenordner oder eine unverschlüsselte Sicherung allein nicht, um sie zu lesen.")}</p>
+      <dl className="props">
+        <dt>{tr("Status")}</dt><dd><Badge tone={ok ? 'ok' : 'warn'}>{ok ? tr("An") : data.enabled ? tr("Teilweise") : tr("Aus")}</Badge></dd>
+        {data.fingerprint && <><dt>{tr("Fingerabdruck")}</dt><dd className="mono small">{data.fingerprint}</dd></>}
+        <dt>{tr("Schlüssel")}</dt><dd>{data.unprotected > 0 ? tr("{n} von {total} unverschlüsselt", { n: data.unprotected, total: data.keys }) : tr("{total} verschlüsselt", { total: data.keys })}</dd>
+      </dl>
+      {!data.enabled && <Info tone="warn">{tr("YLM_DATA_PROTECTION_KEY ist nicht gesetzt. Das Installationsskript einmal erneut ausführen, es ergänzt den Wert in .env; beim nächsten Start verschlüsselt die Plattform die vorhandenen Schlüssel.")}</Info>}
+    </Card>
+  );
+}
 
 /** App-Zertifikat: Anmeldung der Plattform in allen Tenants. Warnung, automatische Erneuerung, Fallback von Hand. */
 function AppCertificateCard() {
