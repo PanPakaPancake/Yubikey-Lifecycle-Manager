@@ -327,6 +327,6 @@ public static class TenantEndpoints
                 removeServicePrincipalUrl = $"https://entra.microsoft.com/#view/Microsoft_AAD_IAM/ManagedAppMenuBlade/~/Overview/appId/{s.ClientId}",
                 instructions = L.F($"Entfernen Sie im Kunden-Tenant die Unternehmensanwendung „Yubikey Lifecycle Manager“ (Entra Admin Center → Unternehmensanwendungen → Eigenschaften → Löschen). Die Daten in der Plattform werden am {t.DataDeletionDueAt:dd.MM.yyyy} gelöscht; vorher können Sie sie exportieren."),
             });
-        });
+        }).RequireRecentSignIn();
     }
 }

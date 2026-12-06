@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { DemoBanner } from './demo';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router';
 import { anyReminder, api, type Me } from './api';
@@ -8,38 +8,42 @@ import { Icon, type IconName } from './icons';
 import { ThemeToggle } from './theme';
 import { LogoMark, Wordmark } from './logo';
 import LoginPage from './pages/Login';
-import SetupPage from './pages/Setup';
-import SetupCallbackPage from './pages/SetupCallback';
-import AccountSetupPage from './pages/AccountSetup';
-import AccountPage from './pages/Account';
 import DashboardPage from './pages/Dashboard';
-import KeysPage from './pages/Keys';
-import AdvisoriesPage from './pages/Advisories';
-import RemindersPage from './pages/Reminders';
-import KeyDetailPage from './pages/KeyDetail';
-import WizardPage from './pages/Wizard';
-import BatchesPage, { NewBatchPage } from './pages/Batches';
-import BatchRunPage from './pages/BatchRun';
-import TenantsPage from './pages/Tenants';
-import TenantDetailPage from './pages/TenantDetail';
-import ProfilesPage from './pages/Profiles';
-import AgentsPage from './pages/Agents';
-import AuditPage from './pages/Audit';
-import UsersPage from './pages/Users';
-import PlatformPage from './pages/Platform';
-import PartnerStockPage from './pages/PartnerStock';
-import SharedWizardPage from './pages/SharedWizard';
-import ApprovalsPage from './pages/Approvals';
-import IdentifyPage from './pages/Identify';
-import IntegrationsPage from './pages/Integrations';
 import PasskeyInfoPage from './pages/PasskeyInfo';
-import RolloutPage from './pages/Rollout';
-import VersionsPage from './pages/Versions';
 import type { UpdateSummary } from './changelog';
 import { isRegisterPath } from './register';
 import { ChooseTenant, TenantProvider, TenantSwitcher, useTenant } from './tenant';
+import { ReauthDialog } from './reauth';
 import { adoptUserLanguage, tr } from './i18n';
 import { LanguageToggle } from './language';
+
+// Seiten werden erst beim Aufruf geladen (eigene Chunks); Anmeldung, Übersicht und Passkey-Seite sind sofort da.
+const SetupPage = lazy(() => import('./pages/Setup'));
+const SetupCallbackPage = lazy(() => import('./pages/SetupCallback'));
+const AccountSetupPage = lazy(() => import('./pages/AccountSetup'));
+const AccountPage = lazy(() => import('./pages/Account'));
+const KeysPage = lazy(() => import('./pages/Keys'));
+const AdvisoriesPage = lazy(() => import('./pages/Advisories'));
+const RemindersPage = lazy(() => import('./pages/Reminders'));
+const KeyDetailPage = lazy(() => import('./pages/KeyDetail'));
+const WizardPage = lazy(() => import('./pages/Wizard'));
+const BatchesPage = lazy(() => import('./pages/Batches'));
+const NewBatchPage = lazy(() => import('./pages/Batches').then((m) => ({ default: m.NewBatchPage })));
+const BatchRunPage = lazy(() => import('./pages/BatchRun'));
+const TenantsPage = lazy(() => import('./pages/Tenants'));
+const TenantDetailPage = lazy(() => import('./pages/TenantDetail'));
+const ProfilesPage = lazy(() => import('./pages/Profiles'));
+const AgentsPage = lazy(() => import('./pages/Agents'));
+const AuditPage = lazy(() => import('./pages/Audit'));
+const UsersPage = lazy(() => import('./pages/Users'));
+const PlatformPage = lazy(() => import('./pages/Platform'));
+const PartnerStockPage = lazy(() => import('./pages/PartnerStock'));
+const SharedWizardPage = lazy(() => import('./pages/SharedWizard'));
+const ApprovalsPage = lazy(() => import('./pages/Approvals'));
+const IdentifyPage = lazy(() => import('./pages/Identify'));
+const IntegrationsPage = lazy(() => import('./pages/Integrations'));
+const RolloutPage = lazy(() => import('./pages/Rollout'));
+const VersionsPage = lazy(() => import('./pages/Versions'));
 
 // Dunkle Seitenleiste (Entscheidung Timo, 2026-11-19); 'sidebar-light' wäre die helle Variante.
 const SidebarStyle = 'sidebar-dark';
@@ -94,6 +98,7 @@ export default function App() {
       <TenantProvider>
         <Shell can={can} logout={logout} me={me} />
       </TenantProvider>
+      <ReauthDialog loginKind={me.user?.loginKind} />
     </AuthContext.Provider>
   );
 }
@@ -192,6 +197,7 @@ function Shell({ me, can, logout }: { me: Me; can: (p: string) => boolean | unde
             <Link to="/account#notfallcodes">{me.recoveryCodes === 0 ? tr("Jetzt erzeugen und ausdrucken") : tr("Neue Codes erzeugen")}</Link>
           </div>
         )}
+        <Suspense fallback={<Spinner label={tr("Lädt …")} />}>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/keys" element={<KeysPage />} />
@@ -228,6 +234,7 @@ function Shell({ me, can, logout }: { me: Me; can: (p: string) => boolean | unde
           <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Empty>{tr("Seite nicht gefunden.")} <Link to="/">{tr("Zur Übersicht")}</Link></Empty>} />
         </Routes>
+        </Suspense>
         </div>
       </main>
     </div>

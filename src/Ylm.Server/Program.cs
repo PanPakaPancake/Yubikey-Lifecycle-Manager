@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
@@ -23,6 +24,7 @@ using Ylm.Server.Registration;
 using Ylm.Server.Reporting;
 using Ylm.Server.Secrets;
 using Ylm.Server.Security;
+using Ylm.Server.Operations;
 using Ylm.Server.Setup;
 using Ylm.Server.Tenants;
 using Ylm.Server.Users;
@@ -55,6 +57,7 @@ builder.Services.AddDataProtection()
 
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddHttpContextAccessor();
+builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddHttpClient("graph", c => c.Timeout = TimeSpan.FromSeconds(60));
 
 builder.Services.AddSingleton<ISecretStore>(sp => new FileSecretStore(Path.Combine(dataDir, "secrets"), sp.GetRequiredService<IDataProtectionProvider>()));
@@ -64,6 +67,7 @@ builder.Services.AddSingleton<AgentRegistry>();
 builder.Services.AddSingleton<AgentGateway>();
 builder.Services.AddSingleton<JobStore>();
 builder.Services.AddSingleton<PinLetterStore>();
+builder.Services.AddSingleton<RestartGuard>();
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<PlatformSignIn>();
@@ -134,9 +138,13 @@ builder.Services.AddAuthentication(AuthSchemes.Cookie)
     .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(AuthSchemes.ApiKey, _ => { })
     .AddScheme<AuthenticationSchemeOptions, AgentTokenAuthenticationHandler>(AuthSchemes.Agent, _ => { });
 
+var signedInPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder(AuthSchemes.Cookie)
+    .RequireAuthenticatedUser().RequireClaim(YlmClaims.UserId).Build();
 builder.Services.AddAuthorizationBuilder()
-    .SetDefaultPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder(AuthSchemes.Cookie)
-        .RequireAuthenticatedUser().RequireClaim(YlmClaims.UserId).Build())
+    .SetDefaultPolicy(signedInPolicy)
+    // Sicher per Standard: Jeder Endpunkt ohne eigene Regel verlangt eine Anmeldung. Öffentliche Endpunkte
+    // markieren das ausdrücklich mit AllowAnonymous (Liste in EndpointAuthorizationTests).
+    .SetFallbackPolicy(signedInPolicy)
     .AddPolicy("ApiKey", p => p.AddAuthenticationSchemes(AuthSchemes.ApiKey).RequireAuthenticatedUser().RequireClaim(YlmClaims.ApiKeyId));
 
 builder.Services.AddRateLimiter(o =>
@@ -213,7 +221,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<CsrfHeaderMiddleware>();
 
-app.MapGet("/healthz", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+app.MapOperations();
 app.MapAuth(app.Environment, ylm);
 app.MapLocalAuth();
 if (ylm.DemoMode) app.MapDemo();
@@ -246,8 +254,9 @@ app.MapApiKeyManagement();
 app.MapHub<AgentHub>(AgentProtocol.HubPath);
 app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
 app.MapScalarApiReference("/api/docs", o => o.WithTitle("YLM API").WithOpenApiRoutePattern("/openapi/{documentName}.json")).AllowAnonymous();
-app.MapFallback("/api/{**rest}", () => Results.Json(new ApiError("not_found", L.T("Unbekannter Endpunkt.")), statusCode: 404));
-app.MapFallbackToFile("index.html");
+app.MapFallback("/api/{**rest}", () => Results.Json(new ApiError("not_found", L.T("Unbekannter Endpunkt.")), statusCode: 404)).AllowAnonymous();
+// Die Web-Oberfläche (Single-Page-App) lädt ohne Anmeldung; sie leitet selbst zur Anmeldeseite.
+app.MapFallbackToFile("index.html").AllowAnonymous();
 
 using (var scope = app.Services.CreateScope())
 {

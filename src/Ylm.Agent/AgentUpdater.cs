@@ -275,7 +275,8 @@ public sealed partial class AgentUpdater(
         // Restart Manager aus: Die Tray-Apps sind schon beendet, und der Dienst wird über ServiceControl im MSI gestoppt.
         // msiexec läuft als eigener Prozess weiter, wenn die Installation diesen Dienst beendet und die neue Version startet.
         using var process = Process.Start(new ProcessStartInfo("msiexec.exe",
-            $"/i \"{msi}\" /qn /norestart MSIRESTARTMANAGERCONTROL=Disable REBOOT=ReallySuppress /l*v \"{log}\"") { UseShellExecute = false, CreateNoWindow = true })
+            $"/i \"{msi}\" /qn /norestart MSIRESTARTMANAGERCONTROL=Disable REBOOT=ReallySuppress /l*v \"{log}\"")
+        { UseShellExecute = false, CreateNoWindow = true })
             ?? throw new InvalidOperationException(L.T("msiexec konnte nicht gestartet werden."));
         try { await process.WaitForExitAsync(ct); }
         catch (OperationCanceledException) { return L.F($"Installiere Version {version} …"); } // Dienst wird für das Update beendet

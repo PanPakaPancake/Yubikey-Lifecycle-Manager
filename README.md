@@ -85,7 +85,7 @@ The platform is not meant to be exposed to the internet. Step-by-step guides wit
 
 The project is under active development (versions 0.x) and used in practice. What changed in each version is shown in the app (click the version number) and on the [releases page](https://github.com/PanPakaPancake/Yubikey-Lifecycle-Manager/releases).
 
-Business logic and the complete backend flow are covered by automated tests with a simulated YubiKey and a simulated Microsoft Graph. Registration on behalf of users uses Microsoft Graph's beta endpoint (`fido2Methods/creationOptions`), which Microsoft may still change.
+Business logic and the complete backend flow are covered by automated tests with a simulated YubiKey and a simulated Microsoft Graph. Registration on behalf of users uses Microsoft Graph v1.0 (`fido2Methods/creationOptions`) and falls back to the beta endpoint where a cloud does not offer v1.0 yet.
 
 ## Contributing
 

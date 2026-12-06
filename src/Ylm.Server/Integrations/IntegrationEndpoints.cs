@@ -98,7 +98,7 @@ public static class IntegrationEndpoints
             audit.Add(AuditService.User(user), AuditActions.WebhookCreated, target: w.Name, details: new { channel = w.Channel.ToString(), w.Url, w.Recipients, w.Events, w.AllTenants, w.TenantIds });
             await db.SaveChangesAsync();
             return Results.Ok(new { webhook = WebhookDto(w), secret });
-        });
+        }).RequireRecentSignIn();
 
         g.MapPut("/webhooks/{id:guid}", async (Guid id, WebhookRequest body, CurrentUser cu, YlmDbContext db, AuditService audit) =>
         {
@@ -115,7 +115,7 @@ public static class IntegrationEndpoints
             audit.Add(AuditService.User(user), AuditActions.WebhookUpdated, target: w.Name, details: new { channel = w.Channel.ToString(), w.Url, w.Recipients, w.Events, w.AllTenants, w.TenantIds, w.IsActive });
             await db.SaveChangesAsync();
             return Results.Ok(WebhookDto(w));
-        });
+        }).RequireRecentSignIn();
 
         g.MapPost("/webhooks/{id:guid}/secret", async (Guid id, CurrentUser cu, YlmDbContext db, WebhookService hooks, AuditService audit) =>
         {
@@ -127,7 +127,7 @@ public static class IntegrationEndpoints
             audit.Add(AuditService.User(user), AuditActions.WebhookUpdated, target: w.Name, details: new { secretRotated = true });
             await db.SaveChangesAsync();
             return Results.Ok(new { secret });
-        });
+        }).RequireRecentSignIn();
 
         g.MapDelete("/webhooks/{id:guid}", async (Guid id, CurrentUser cu, YlmDbContext db, AuditService audit) =>
         {
@@ -137,7 +137,7 @@ public static class IntegrationEndpoints
             audit.Add(AuditService.User(user), AuditActions.WebhookDeleted, target: w.Name, details: new { channel = w.Channel.ToString(), w.Url, w.Recipients });
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).RequireRecentSignIn();
 
         g.MapPost("/webhooks/{id:guid}/test", async (Guid id, CurrentUser cu, YlmDbContext db, WebhookService hooks) =>
         {
@@ -193,7 +193,7 @@ public static class IntegrationEndpoints
             audit.Add(AuditService.User(user), AuditActions.SmtpChanged, details: new { s.Host, s.Port, security = s.Security.ToString(), s.Username, s.FromAddress, passwordChanged = body.ClearPassword || !string.IsNullOrEmpty(body.Password) });
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).RequireRecentSignIn();
 
         g.MapPost("/smtp/test", async (TestMailRequest body, CurrentUser cu, ReportMailService mail) =>
         {

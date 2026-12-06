@@ -31,6 +31,9 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # PDFsharp bleibt auf 6.2.4: Ab 6.5 verlangt es einen Lizenzschlüssel, ohne den kein PDF entsteht
+      # (siehe Directory.Packages.props). Sonst blockiert es jedes Sammel-Update.
+      - dependency-name: "PDFsharp"
   - package-ecosystem: npm
     directory: "/web"
     schedule: { interval: weekly }

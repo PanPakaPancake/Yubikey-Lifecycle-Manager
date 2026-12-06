@@ -307,9 +307,11 @@ function PhishingDemo() {
   const fake = step === 1;
   return (
     <div className={'pk-phish' + (fake ? ' fake' : '')} ref={ref}>
-      <div className="pk-phish-switch" role="tablist">
-        <button type="button" role="tab" aria-selected={!fake} className={!fake ? 'active' : ''} onClick={() => go(0)}>{tr("Echte Seite")}</button>
-        <button type="button" role="tab" aria-selected={fake} className={fake ? 'active' : ''} onClick={() => go(1)}>{tr("Gefälschte Seite")}</button>
+      <div className="pk-phish-switch">
+        <span role="tablist" aria-label={tr("Beispiel")} style={{ display: 'contents' }}>
+          <button type="button" role="tab" aria-selected={!fake} className={!fake ? 'active' : ''} onClick={() => go(0)}>{tr("Echte Seite")}</button>
+          <button type="button" role="tab" aria-selected={fake} className={fake ? 'active' : ''} onClick={() => go(1)}>{tr("Gefälschte Seite")}</button>
+        </span>
         <button type="button" className="ghost small" onClick={() => setPlaying(!playing)} aria-label={playing ? tr("Anhalten") : tr("Abspielen")}>{playing ? '❚❚' : '▶'}</button>
       </div>
       <div className="pk-phish-stage" key={step}>

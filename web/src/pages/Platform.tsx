@@ -398,10 +398,14 @@ type UpdaterStatus = {
   state: 'idle' | 'running' | 'done' | 'failed' | 'unreachable' | 'error'; message?: string; version?: string; log?: string[]; finishedAt?: string | null;
   /** Neuere Updater: tägliche Sicherheitsupdates der Container. */
   refresh?: { schedule?: string | null; lastAt?: string | null; result?: 'running' | 'done' | 'failed' | null; trigger?: string | null };
+  /** Neuere Updater: Sicherung vor dem Update und automatischer Rollback. */
+  backup?: string | null; previousVersion?: string | null; rolledBack?: boolean;
 };
 export type UpdateInfo = {
   currentVersion: string; latestVersion?: string | null; updateAvailable: boolean; releaseUrl?: string | null; publishedAt?: string | null; notes?: string | null;
   error?: string | null; checkedAt: string;
+  /** Was ein Neustart gerade verlieren würde: laufende Registrierungen, nicht abgeholte PIN-Briefe. */
+  activity?: { runningJobs: number; pendingLetters: number; busy: boolean } | null;
   updater: { configured: boolean; status?: UpdaterStatus | null };
   agent: {
     bundledVersion?: string | null; latestVersion?: string | null; agents: number; outdated: number; autoUpdateOff: number; failed: number;
@@ -489,11 +493,21 @@ function UpdatesCard() {
     return () => clearInterval(t);
   }, [phase, from, kind, reload]);
 
+  // Laufen Registrierungen oder liegen PIN-Briefe noch ungelesen im Speicher, lehnt der Server den Neustart ab.
+  // Nach der Warnung im Dialog darf der Admin bewusst trotzdem starten (force).
+  const activity = data?.activity;
+  const busyWarning = activity?.busy
+    ? <><p>{tr("Die Plattform ist dabei kurz nicht erreichbar.")}</p>
+        <Info tone="warn">{tr("Gerade laufen {jobs} Vorgänge mit dem Agent und {letters} PIN-Briefe sind noch nicht heruntergeladen. Ein Neustart bricht die Vorgänge ab und löscht die PIN-Briefe; die betroffenen Keys müssten zurückgesetzt werden.", { jobs: activity.runningJobs, letters: activity.pendingLetters })}</Info></>
+    : null;
+
   const apply = async () => {
-    if (!(await confirm({ title: tr("Auf Version {latestVersion} aktualisieren?", { latestVersion: data!.latestVersion }), message: tr("Die Plattform ist dabei etwa eine Minute nicht erreichbar. Laufende Registrierungen vorher abschließen."), confirmLabel: tr("Jetzt aktualisieren") }))) return;
+    if (!(await confirm({ title: tr("Auf Version {latestVersion} aktualisieren?", { latestVersion: data!.latestVersion }),
+      message: busyWarning ?? tr("Die Plattform ist dabei etwa eine Minute nicht erreichbar. Laufende Registrierungen vorher abschließen."),
+      confirmLabel: busyWarning ? tr("Trotzdem aktualisieren") : tr("Jetzt aktualisieren"), danger: !!busyWarning }))) return;
     await run(async () => {
       setFrom(data!.currentVersion);
-      await api.post('/api/platform/updates/apply', { version: data!.latestVersion });
+      await api.post('/api/platform/updates/apply', { version: data!.latestVersion, force: !!activity?.busy });
       setKind('update');
       setLog([]);
       doneChecks.current = 0;
@@ -502,10 +516,12 @@ function UpdatesCard() {
   };
 
   const securityRefresh = async () => {
-    if (!(await confirm({ title: tr("Sicherheitsupdates jetzt einspielen?"), message: tr("Lädt alle Images der installierten Version neu und startet geänderte Container neu. Die Plattform ist dabei kurz nicht erreichbar."), confirmLabel: tr("Jetzt einspielen") }))) return;
+    if (!(await confirm({ title: tr("Sicherheitsupdates jetzt einspielen?"),
+      message: busyWarning ?? tr("Lädt alle Images der installierten Version neu und startet geänderte Container neu. Die Plattform ist dabei kurz nicht erreichbar."),
+      confirmLabel: busyWarning ? tr("Trotzdem einspielen") : tr("Jetzt einspielen"), danger: !!busyWarning }))) return;
     await run(async () => {
       setFrom(data!.currentVersion);
-      await api.post('/api/platform/updates/refresh');
+      await api.post('/api/platform/updates/refresh' + (activity?.busy ? '?force=true' : ''));
       setKind('refresh');
       setLog([]);
       doneChecks.current = 0;
@@ -552,6 +568,7 @@ function UpdatesCard() {
               </td></tr>
             )}
             <tr><th>{tr("Geprüft")}</th><td className="small muted">{fmtDate(data.checkedAt)}</td></tr>
+            {activity?.busy && <tr><th>{tr("Neustart")}</th><td><Badge tone="warn">{tr("besser später")}</Badge> <span className="small muted">{tr("{jobs} laufende Vorgänge, {letters} PIN-Briefe noch nicht heruntergeladen. Die nächtlichen Sicherheitsupdates warten darauf bis zu 4 Stunden.", { jobs: activity.runningJobs, letters: activity.pendingLetters })}</span></td></tr>}
           </tbody>
         </table>
         {phase !== 'idle' && <Info>{phase === 'restarting' ? tr("Der Server startet neu … Die Seite lädt automatisch, sobald er wieder läuft.") : kind === 'refresh' ? tr("Sicherheitsupdates laufen: Images werden geladen …") : tr("Update läuft: neues Image wird geladen …")}</Info>}
@@ -559,7 +576,10 @@ function UpdatesCard() {
           ? <button className="primary" disabled={busy || status?.state === 'running'} onClick={apply}>{tr("Jetzt auf {latestVersion} aktualisieren", { latestVersion: data.latestVersion })}</button>
           : <Info>{tr("Für das Update per Klick fehlt der Updater-Container: in")} <code>{tr(".env")}</code> <code>{tr("UPDATER_TOKEN")}</code> {tr("setzen (z. B.")} <code>{tr("openssl rand -hex 32")}</code>{tr(") und")} <code>{tr("docker compose up -d")}</code> {tr("ausführen. Alternativ von Hand:")} <code>{tr("docker compose pull && docker compose up -d")}</code>.</Info>)}
         {data.updater.configured && status && (status.state === 'unreachable' || status.state === 'error') && <Info tone="warn">{status.message}</Info>}
-        {status?.state === 'failed' && phase === 'idle' && <Info tone="error">{tr("Das letzte Update ist fehlgeschlagen. Details im Protokoll unten.")}</Info>}
+        {status?.state === 'failed' && phase === 'idle' && (status.rolledBack
+          ? <Info tone="warn">{tr("Das letzte Update ist fehlgeschlagen. Version {previousVersion} und die Daten von vor dem Update wurden automatisch wiederhergestellt. Details im Protokoll unten.", { previousVersion: status.previousVersion ?? '' })}</Info>
+          : <Info tone="error">{tr("Das letzte Update ist fehlgeschlagen. Details im Protokoll unten.")}{status.backup && <> {tr("Sicherung von vor dem Update:")} <code>{status.backup}</code></>}</Info>)}
+        {status?.state === 'done' && status.backup && phase === 'idle' && <p className="small muted">{tr("Sicherung von vor dem letzten Update:")} <code>{status.backup}</code></p>}
         {(log.length > 0 || (status?.state === 'failed' && status.log?.length)) && (
           <details open={phase !== 'idle' || status?.state === 'failed'}><summary className="small muted">{tr("Protokoll")}</summary>
             <pre className="script" style={{ maxHeight: 220, overflow: 'auto' }}>{(log.length ? log : status?.log ?? []).join('\n')}</pre>

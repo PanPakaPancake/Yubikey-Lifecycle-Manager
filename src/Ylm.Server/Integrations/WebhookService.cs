@@ -74,6 +74,7 @@ public sealed class WebhookService(YlmDbContext db, IHttpClientFactory http, IDa
         new(AuditActions.ApiKeyScopeChanged, L.T("Sicherheit"), L.T("Rechte eines API-Schlüssels geändert")),
         new(AuditActions.AgentPaired, L.T("Sicherheit"), L.T("Agent gekoppelt")),
         new(AuditActions.TapCreated, L.T("Sicherheit"), L.T("Befristeter Zugriffspass (TAP) erzeugt")),
+        new(AuditActions.AuditAnchor, L.T("Sicherheit"), L.T("Audit-Log-Anker (Prüfwert der Hash-Kette, einmal täglich)")),
     ]);
 
     private static readonly HashSet<string> Exposed = Catalog.Select(c => c.Type).ToHashSet();
@@ -226,21 +227,21 @@ public sealed class WebhookService(YlmDbContext db, IHttpClientFactory http, IDa
             }
         }
         else try
-        {
-            using var req = new HttpRequestMessage(HttpMethod.Post, s.Url) { Content = new StringContent(d.Payload, Encoding.UTF8, "application/json") };
-            req.Headers.Add(EventHeader, d.EventType);
-            req.Headers.Add(DeliveryHeader, d.Id.ToString());
-            req.Headers.Add(TimestampHeader, timestamp);
-            req.Headers.Add(SignatureHeader, Sign(Unprotect(s.SecretProtected), timestamp, d.Payload));
-            req.Headers.UserAgent.ParseAdd("YubikeyLifecycleManager-Webhook/1");
-            using var res = await client.SendAsync(req, ct);
-            status = (int)res.StatusCode;
-            if (!res.IsSuccessStatusCode) error = $"HTTP {status}";
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or CryptographicException)
-        {
-            error = ex is TaskCanceledException ? L.T("Zeitüberschreitung") : ex.Message;
-        }
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Post, s.Url) { Content = new StringContent(d.Payload, Encoding.UTF8, "application/json") };
+                req.Headers.Add(EventHeader, d.EventType);
+                req.Headers.Add(DeliveryHeader, d.Id.ToString());
+                req.Headers.Add(TimestampHeader, timestamp);
+                req.Headers.Add(SignatureHeader, Sign(Unprotect(s.SecretProtected), timestamp, d.Payload));
+                req.Headers.UserAgent.ParseAdd("YubikeyLifecycleManager-Webhook/1");
+                using var res = await client.SendAsync(req, ct);
+                status = (int)res.StatusCode;
+                if (!res.IsSuccessStatusCode) error = $"HTTP {status}";
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or CryptographicException)
+            {
+                error = ex is TaskCanceledException ? L.T("Zeitüberschreitung") : ex.Message;
+            }
         d.LastStatusCode = status;
         d.LastError = error;
         s.LastDeliveryAt = DateTimeOffset.UtcNow;

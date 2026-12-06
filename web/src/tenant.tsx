@@ -61,7 +61,9 @@ export function TenantSwitcher({ partnerContext }: { partnerContext: boolean }) 
   // Keyboard: ↑/↓ moves through the list (incl. „Alle Tenants“), Enter picks, Esc closes.
   const showAll = !term && !onlyProblems;
   const options = [...(showAll ? [''] : []), ...list.map((t) => t.id)];
-  useEffect(() => { setCursor(Math.max(0, options.indexOf(tenantId))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open]);
+  // Nur beim Öffnen auf die aktuelle Auswahl springen, nicht bei jeder Eingabe.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setCursor(Math.max(0, options.indexOf(tenantId))); }, [open]);
   useEffect(() => { if (cursor >= options.length) setCursor(0); }, [options.length, cursor]);
   const optionsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { optionsRef.current?.querySelector('.kb-active')?.scrollIntoView({ block: 'nearest' }); }, [cursor]);

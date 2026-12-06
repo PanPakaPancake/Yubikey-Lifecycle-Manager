@@ -65,7 +65,7 @@ public static class DemoMode
             user.LastLoginAt = DateTimeOffset.UtcNow;
             audit.Add(AuditService.User(user), AuditActions.Login, details: new { mode = "demo" });
             await db.SaveChangesAsync();
-            await ctx.SignInAsync(AuthSchemes.Cookie, PlatformSignIn.BuildPrincipal(user, "Demo"));
+            await ctx.SignInAsync(AuthSchemes.Cookie, PlatformSignIn.BuildPrincipal(user, "Demo", ctx.RequestServices.GetService<TimeProvider>()));
             return Results.Ok(new { user.Id, user.Upn, Role = user.Role.ToString() });
         }).AllowAnonymous().RequireRateLimiting(SecurityHeaders.AuthRateLimit);
     }
