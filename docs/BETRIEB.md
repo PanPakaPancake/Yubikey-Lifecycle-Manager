@@ -236,6 +236,7 @@ In `.env`:
 | `BACKUP_PASSPHRASE` | vom Skript erzeugt | verschlüsselt die Sicherungen; leer = unverschlüsselt |
 | `BACKUP_REMOTE`, `BACKUP_REMOTE_KEEP_DAYS`, `BACKUP_OFFSITE_INTERVAL` | leer, `0`, `60` | externe Kopie der Sicherungen per rclone (Abschnitt 1.6); `0` = am Ziel nichts löschen |
 | `YLM_UPDATE_BACKUP` | `on` | vor jedem Update per Klick sichern und bei einem Fehlstart zurückrollen (Abschnitt 1.9); `off` = ohne Sicherung |
+| `YLM_UPDATE_VERIFY` | `warn` | Signatur des neuen Images vor dem Update prüfen (Abschnitt 1.9): `require` = ohne gültige Signatur kein Update, `off` = nicht prüfen |
 | `YLM_METRICS_TOKEN` | leer | schaltet `/metrics` (Prometheus) ein, Abschnitt 1.9a |
 | `YLM_CERT_AUTO_RENEW` | `true` | App-Zertifikat selbst erneuern (sonst nur warnen) |
 | `YLM_REQUIRE_PHISHING_RESISTANT` | `false` | zusätzlich die Anmeldemethode der Admins prüfen. Standard aus: das regelt der Tenant-Betreiber in Entra (Bedingter Zugriff, Authentifizierungsstärke „Phishing-resistente MFA“) |
@@ -252,6 +253,7 @@ Weitere Einstellungen des Servers über `docker-compose.override.yml` (`services
 | `Ylm__AgentInactiveDays` | 90 | Agents ohne Kontakt seit so vielen Tagen automatisch entkoppeln (z. B. ausgemusterte PCs), 0 = aus |
 | `Ylm__AppCertificateRenewalDays` | 30 | so viele Tage vor dem Ablauf warnen und erneuern |
 | `Ylm__UpdateCheckEnabled` | true | Auf GitHub nach neuen Versionen suchen |
+| `Ylm__AuditAnchorHours` | 24 | Abstand der Audit-Log-Anker in Stunden (Abschnitt 5a), `0` = aus |
 
 ### 1.9 Updates
 
@@ -259,6 +261,13 @@ Weitere Einstellungen des Servers über `docker-compose.override.yml` (`services
 
 - **Update per Klick:** Der Container `updater` holt das neue Server-Image, startet den Server neu und bringt danach auch Updater, Caddy und Datensicherung auf denselben Stand. Das Protokoll steht in der Oberfläche. Nur dieser Container hat Zugriff auf den Docker-Socket, der Server selbst nicht. Das Installationsskript setzt dafür `UPDATER_TOKEN`; ohne Token nimmt der Updater keine Aufträge an.
 - **Sicherung und Rollback:** Vor jedem Update per Klick legt der Updater über den Dienst `backup` eine Sicherung an (wie `backup.sh now`, Name im Protokoll). Schlägt sie fehl, bricht das Update ab, bevor etwas geändert wird. Nach dem Neustart wartet der Updater bis zu 5 Minuten, bis der neue Server über `/healthz` meldet, dass er läuft und die Datenbank erreicht. Kommt er nicht hoch (z. B. weil eine Datenbank-Migration scheitert), stoppt der Updater ihn, spielt die Sicherung von vor dem Update ein und startet die vorige Version wieder. Das Protokoll in der Oberfläche zeigt jeden Schritt. Abschalten mit `YLM_UPDATE_BACKUP=off` in `.env`. Die neue Sicherungslogik steckt im Updater-Image und greift damit ab dem Update, das nach dieser Version kommt.
+- **Signierte Images:** Ab Version 0.14.4 signiert die Release-Pipeline Server-, Updater- und Caddy-Image mit [cosign](https://docs.sigstore.dev/) ohne eigenen Schlüssel (GitHub OIDC, Eintrag im öffentlichen Transparenzlog Rekor) und hängt eine SBOM (Paketliste) sowie einen Herkunftsnachweis (SLSA-Provenance) an. Der Updater prüft vor dem Neustart, ob das geladene Image von den Workflows „Release“ oder „Sicherheits-Neubau“ dieses Repositorys stammt. Standard `YLM_UPDATE_VERIFY=warn`: Ergebnis steht im Protokoll, das Update läuft auch ohne Bestätigung weiter (ältere Versionen sind unsigniert, ohne Zugang zu `*.sigstore.dev` scheitert die Prüfung). Mit `require` bricht das Update ohne gültige Signatur ab. Von Hand prüfen:
+  ```bash
+  cosign verify ghcr.io/panpakapancake/yubikey-lifecycle-manager:0.14.4 \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    --certificate-identity-regexp '^https://github.com/PanPakaPancake/Yubikey-Lifecycle-Manager/\.github/workflows/(release|rebuild)\.yml@'
+  docker buildx imagetools inspect ghcr.io/panpakapancake/yubikey-lifecycle-manager:0.14.4 --format '{{ json .SBOM }}'   # SBOM
+  ```
 - **Rollback von Hand:** Fällt ein Fehler erst später auf, gleicher Weg von Hand: `docker compose stop server`, `docker compose exec backup sh /backup.sh restore <Sicherung von vor dem Update>`, dann in `.env` `YLM_VERSION=<vorige Version>` setzen und `docker compose up -d`. Danach `YLM_VERSION` wieder entfernen, sonst bleibt die Version festgehalten.
 - **Installationsdateien auffrischen:** Das Update per Klick tauscht nur Images aus. Neue Versionen können aber auch `docker-compose.yml` und die Dateien in `deploy/` ändern (z. B. neue Dienste). Dafür das Installationsskript gelegentlich mit demselben Befehl wie bei der Installation erneut ausführen; es behält `.env` und alle Daten und aktualisiert Dateien und Images. Ohne Skript: neue Dateien wie in [1.4](#14-ohne-skript-installieren) laden, dann `docker compose pull && docker compose up -d`.
 - **Agents:** Jedes Server-Image bringt das passende Agent-MSI mit. „Mein Agent“ bietet es zum Download an (dasselbe MSI hängt am GitHub-Release), und verbundene Agents installieren neue Versionen innerhalb von 4 Stunden selbst (still per msiexec, Prüfsumme wird geprüft). Vor der Installation beendet der Dienst die Tray-Apps und startet sie danach in denselben Benutzersitzungen neu.
@@ -465,6 +474,8 @@ Unter „Benachrichtigungen“ (Partnerebene, Recht „API und Integrationen“)
 - **NinjaRMM**: keine eigene Anbindung; Ereignisse gehen über einen Webhook an NinjaOne bzw. an ein Zwischensystem, das sie dort verarbeitet.
 
 Für Ticketsysteme interessant sind die Ereignisse zu Anfragen (Stapel aus Ticketsystem oder Erinnerung), jeweils mit `ticketId` und `ticketUrl` in `details`: `batch.request_created` (Personen eingetragen), `batch.request_completed` (eine Person hat ihren Key, mit `serialNumber`), `batch.request_cancelled` (Person zurückgezogen oder übersprungen). Bis 0.14.2 hießen sie `todo.created`, `todo.completed` und `todo.cancelled`; bestehende Abos werden beim Update umgestellt.
+
+**Audit-Log-Anker:** Das Audit-Log ist eine Hash-Kette; „Integrität prüfen“ erkennt jede Änderung an einzelnen Einträgen. Wer direkten Zugriff auf die Datenbank hat, könnte die Kette aber komplett neu berechnen. Dagegen hält die Plattform einmal täglich (`Ylm__AuditAnchorHours`, Standard 24, `0` = aus) Nummer und Hash des letzten Eintrags als Ereignis `audit.anchor` („Audit-Log-Anker“, Gruppe „Sicherheit“) fest, wenn seit dem letzten Anker etwas dazukam. Abonniert man es per Webhook (z. B. an ein SIEM) oder Mail-Alarm an ein Postfach außerhalb der Plattform, liegt der Prüfwert dort, wo ein Angreifer mit Datenbankzugriff nicht hinkommt. Zur Prüfung im Audit-Log unter „Mit einem Anker von außen prüfen“ `details.sequence` und `details.hash` eines aufbewahrten Ankers eintragen (oder `GET /api/audit/verify?anchorSequence=…&anchorHash=…`): Passt der Hash nicht mehr, wurde das Log nachträglich umgeschrieben. Der Anker steht zusätzlich im Server-Protokoll (`Audit-Log-Anker:`), das sich ebenfalls an ein zentrales Logsystem schicken lässt.
 
 ## 6. Entwicklung
 

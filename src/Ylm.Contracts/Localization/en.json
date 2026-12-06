@@ -1126,5 +1126,6 @@
  "Für dieses Konto ist kein Passkey eingerichtet.": "No passkey is set up for this account.",
  "Dieser Passkey gehört nicht zu Ihrem Konto.": "This passkey does not belong to your account.",
  "Bitte bestätigen Sie diese Aktion mit einer erneuten Anmeldung.": "Please confirm this action by signing in again.",
- "Gerade laufen {0} Vorgänge mit dem Agent und {1} PIN-Briefe sind noch nicht heruntergeladen. Ein Neustart bricht die Vorgänge ab und löscht die PIN-Briefe (PINs werden nicht gespeichert); die betroffenen Keys müssten zurückgesetzt werden.": "{0} operations with the agent are running and {1} PIN letters have not been downloaded yet. A restart aborts the operations and deletes the PIN letters (PINs are never stored); the affected keys would have to be reset."
+ "Gerade laufen {0} Vorgänge mit dem Agent und {1} PIN-Briefe sind noch nicht heruntergeladen. Ein Neustart bricht die Vorgänge ab und löscht die PIN-Briefe (PINs werden nicht gespeichert); die betroffenen Keys müssten zurückgesetzt werden.": "{0} operations with the agent are running and {1} PIN letters have not been downloaded yet. A restart aborts the operations and deletes the PIN letters (PINs are never stored); the affected keys would have to be reset.",
+ "Audit-Log-Anker (Prüfwert der Hash-Kette, einmal täglich)": "Audit log anchor (check value of the hash chain, once a day)"
 }

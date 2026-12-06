@@ -39,12 +39,15 @@ public static class AuditEndpoints
             }));
         });
 
-        g.MapGet("/verify", async (CurrentUser cu, AuditService audit) =>
+        g.MapGet("/verify", async (long? anchorSequence, string? anchorHash, CurrentUser cu, AuditService audit, YlmDbContext db) =>
         {
             var user = await cu.RequireAsync(Permission.ReadAudit);
             if (!user.AllTenants) throw ApiException.Forbidden(L.T("Die Prüfung der gesamten Kette ist nur mit Zugriff auf alle Tenants möglich."));
             var (valid, checkedCount, brokenAt) = await audit.VerifyAsync();
-            return Results.Ok(new { valid, checkedEntries = checkedCount, brokenAt });
+            bool? anchorValid = anchorSequence is { } seq && !string.IsNullOrWhiteSpace(anchorHash) ? await audit.AnchorMatchesAsync(seq, anchorHash) : null;
+            var lastAnchor = await db.AuditEntries.AsNoTracking().Where(a => a.Action == AuditActions.AuditAnchor)
+                .OrderByDescending(a => a.Sequence).Select(a => new { a.Sequence, a.Timestamp }).FirstOrDefaultAsync();
+            return Results.Ok(new { valid, checkedEntries = checkedCount, brokenAt, anchorValid, lastAnchorAt = lastAnchor?.Timestamp });
         });
 
         g.MapGet("/export.csv", async (Guid? tenantId, DateTimeOffset? from, DateTimeOffset? to, CurrentUser cu, ExportService ex, AuditService audit) =>

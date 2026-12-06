@@ -64,6 +64,8 @@ services:
       AUTO_REFRESH: ${YLM_AUTO_REFRESH:-04:00}
       # Vor jedem Update per Klick sichern und bei einem Fehlstart automatisch zurückrollen ("off" = ohne Sicherung).
       UPDATE_BACKUP: ${YLM_UPDATE_BACKUP:-on}
+      # Signatur des neuen Server-Images prüfen (cosign): warn = protokollieren, require = sonst kein Update, off = aus.
+      UPDATE_VERIFY: ${YLM_UPDATE_VERIFY:-warn}
       TZ: ${TZ:-Europe/Berlin}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
