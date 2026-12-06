@@ -300,7 +300,7 @@ public static class PublicApiEndpoints
                 details: new { key.Prefix, key.ExpiresAt, key.AllTenants, key.TenantIds, key.Scopes });
             await db.SaveChangesAsync();
             return Results.Ok(new { key.Id, key.Name, key.Prefix, key.ExpiresAt, apiKey = $"ylm_{prefix}_{secret}" });
-        });
+        }).RequireRecentSignIn();
 
         g.MapPut("/{id:guid}/scope", async (Guid id, UpdateApiKeyRequest body, CurrentUser cu, YlmDbContext db, AuditService audit) =>
         {
@@ -317,7 +317,7 @@ public static class PublicApiEndpoints
                 details: new { key.Prefix, before, after = new { key.AllTenants, key.TenantIds, key.Scopes } });
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).RequireRecentSignIn();
 
         g.MapDelete("/{id:guid}", async (Guid id, CurrentUser cu, YlmDbContext db, AuditService audit) =>
         {
@@ -327,6 +327,6 @@ public static class PublicApiEndpoints
             audit.Add(AuditService.User(user), AuditActions.ApiKeyRevoked, null, target: key.Name, details: new { key.Prefix });
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).RequireRecentSignIn();
     }
 }

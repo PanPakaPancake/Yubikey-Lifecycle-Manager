@@ -211,6 +211,9 @@ public sealed class BackgroundJobs(IServiceScopeFactory scopes, IOptions<YlmOpti
             logger.LogWarning(ex, "Prüfung des App-Zertifikats fehlgeschlagen");
         }
 
+        await RevokeInactiveAgentsAsync(db, scope.ServiceProvider.GetRequiredService<AuditService>(),
+            scope.ServiceProvider.GetRequiredService<Agents.AgentRegistry>(), options.Value.AgentInactiveDays, now, ct);
+
         var expired = await db.Tenants.Where(t => t.Status == TenantStatus.Offboarded && t.DataDeletionDueAt != null && t.DataDeletionDueAt <= now).ToListAsync(ct);
         foreach (var t in expired)
         {
@@ -227,5 +230,25 @@ public sealed class BackgroundJobs(IServiceScopeFactory scopes, IOptions<YlmOpti
             audit.Add(AuditService.System, AuditActions.TenantDataDeleted, t.Id, target: t.DisplayName);
             await db.SaveChangesAsync(ct);
         }
+    }
+
+    /// <summary>
+    /// Sperrt Agent-Tokens, die seit <paramref name="days"/> Tagen nicht mehr benutzt wurden (z. B. ausgemusterte
+    /// Admin-PCs). Gerade verbundene Agents bleiben unberührt. Der Admin koppelt bei Bedarf einfach neu.
+    /// </summary>
+    public static async Task<int> RevokeInactiveAgentsAsync(YlmDbContext db, AuditService audit, Agents.AgentRegistry registry, int days, DateTimeOffset now, CancellationToken ct)
+    {
+        if (days <= 0) return 0;
+        var cutoff = now.AddDays(-days);
+        var stale = await db.Agents.Where(a => a.RevokedAt == null && (a.LastSeenAt ?? a.CreatedAt) < cutoff).ToListAsync(ct);
+        stale.RemoveAll(a => registry.Get(a.Id) is not null);
+        foreach (var a in stale)
+        {
+            a.RevokedAt = now;
+            audit.Add(AuditService.System, AuditActions.AgentRevoked, target: a.MachineName,
+                details: new { a.Id, reason = "inactive", days, lastSeenAt = a.LastSeenAt ?? a.CreatedAt });
+        }
+        if (stale.Count > 0) await db.SaveChangesAsync(ct);
+        return stale.Count;
     }
 }

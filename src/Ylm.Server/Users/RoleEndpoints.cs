@@ -59,7 +59,7 @@ public static class RoleEndpoints
             audit.Add(AuditService.User(actor), AuditActions.RoleCreated, target: role.Name, details: new { permissions = body.Permissions });
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(role, 0));
-        });
+        }).RequireRecentSignIn();
 
         g.MapPut("/{id:guid}", async (Guid id, RoleRequest body, CurrentUser cu, YlmDbContext db, AuditService audit) =>
         {
@@ -71,7 +71,7 @@ public static class RoleEndpoints
             audit.Add(AuditService.User(actor), AuditActions.RoleUpdated, target: role.Name, details: new { before, after = new { role.Name, permissions = body.Permissions } });
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(role, await db.PlatformUsers.CountAsync(u => u.CustomRoleId == id)));
-        });
+        }).RequireRecentSignIn();
 
         g.MapDelete("/{id:guid}", async (Guid id, CurrentUser cu, YlmDbContext db, AuditService audit) =>
         {
@@ -83,7 +83,7 @@ public static class RoleEndpoints
             audit.Add(AuditService.User(actor), AuditActions.RoleDeleted, target: role.Name);
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).RequireRecentSignIn();
     }
 
     private static async Task ApplyAsync(CustomRole role, RoleRequest body, YlmDbContext db)
