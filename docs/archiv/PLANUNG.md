@@ -1,5 +1,7 @@
 # Projektplanung: Yubikey Lifecycle Manager
 
+> **Archiv:** Dieses Dokument ist die ursprüngliche Planung vom November 2026 und wird nicht mehr gepflegt. Den aktuellen Stand zeigen [README](../../README.de.md), [Versionsverlauf](../../CHANGELOG.md) und [Roadmap](../ROADMAP.md).
+
 Stand: 15.11.2026 · Status: Planung abgestimmt, Umsetzung noch nicht begonnen
 
 ## 1. Ziel

@@ -39,6 +39,8 @@ public sealed class WebhookService(YlmDbContext db, IHttpClientFactory http, IDa
         new(AuditActions.KeyIdentified, L.T("Keys"), L.T("Key nacherfasst")),
         new(AuditActions.KeyCustodianChanged, L.T("Keys"), L.T("Verwahrer geändert")),
         new(AuditActions.KeyUsageChanged, L.T("Keys"), L.T("Nutzung eines Keys geändert")),
+        new(AuditActions.KeyCustodianConfirmed, L.T("Keys"), L.T("Verwahrer hat Key bestätigt")),
+        new(AuditActions.KeyReportedMissing, L.T("Keys"), L.T("Verwahrer meldet Key als fehlend")),
         new(AuditActions.RegistrationRemoved, L.T("Keys"), L.T("Konto von geteiltem Key entfernt")),
         new(AuditActions.KeyStockIntake, L.T("Lager"), L.T("Wareneingang")),
         new(AuditActions.KeyAssignedToTenant, L.T("Lager"), L.T("Key einem Tenant zugewiesen")),
@@ -59,6 +61,7 @@ public sealed class WebhookService(YlmDbContext db, IHttpClientFactory http, IDa
         new(AuditActions.ReminderNoSpareKey, L.T("Erinnerungen"), L.T("Personen ohne Ersatz-Key")),
         new(AuditActions.ReminderLeavers, L.T("Erinnerungen"), L.T("Ausgeschiedene Personen mit aktivem Key")),
         new(AuditActions.ReminderRetiredWithPasskey, L.T("Erinnerungen"), L.T("Gesperrte Keys mit Passkey in Entra")),
+        new(AuditActions.ReminderCustodianCheck, L.T("Erinnerungen"), L.T("Bestandsbestätigung fällig")),
         new(AuditActions.RecoveryCodeUsed, L.T("Plattform"), L.T("Anmeldung mit Notfallcode")),
         new(AuditActions.HostingChanged, L.T("Plattform"), L.T("Adresse oder Zertifikat geändert")),
         new(AuditActions.AppCertificateExpiring, L.T("Plattform"), L.T("App-Zertifikat läuft bald ab")),
@@ -74,6 +77,7 @@ public sealed class WebhookService(YlmDbContext db, IHttpClientFactory http, IDa
         new(AuditActions.ApiKeyScopeChanged, L.T("Sicherheit"), L.T("Rechte eines API-Schlüssels geändert")),
         new(AuditActions.AgentPaired, L.T("Sicherheit"), L.T("Agent gekoppelt")),
         new(AuditActions.TapCreated, L.T("Sicherheit"), L.T("Befristeter Zugriffspass (TAP) erzeugt")),
+        new(AuditActions.AuditAnchor, L.T("Sicherheit"), L.T("Audit-Log-Anker (Prüfwert der Hash-Kette, einmal täglich)")),
     ]);
 
     private static readonly HashSet<string> Exposed = Catalog.Select(c => c.Type).ToHashSet();
@@ -226,21 +230,21 @@ public sealed class WebhookService(YlmDbContext db, IHttpClientFactory http, IDa
             }
         }
         else try
-        {
-            using var req = new HttpRequestMessage(HttpMethod.Post, s.Url) { Content = new StringContent(d.Payload, Encoding.UTF8, "application/json") };
-            req.Headers.Add(EventHeader, d.EventType);
-            req.Headers.Add(DeliveryHeader, d.Id.ToString());
-            req.Headers.Add(TimestampHeader, timestamp);
-            req.Headers.Add(SignatureHeader, Sign(Unprotect(s.SecretProtected), timestamp, d.Payload));
-            req.Headers.UserAgent.ParseAdd("YubikeyLifecycleManager-Webhook/1");
-            using var res = await client.SendAsync(req, ct);
-            status = (int)res.StatusCode;
-            if (!res.IsSuccessStatusCode) error = $"HTTP {status}";
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or CryptographicException)
-        {
-            error = ex is TaskCanceledException ? L.T("Zeitüberschreitung") : ex.Message;
-        }
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Post, s.Url) { Content = new StringContent(d.Payload, Encoding.UTF8, "application/json") };
+                req.Headers.Add(EventHeader, d.EventType);
+                req.Headers.Add(DeliveryHeader, d.Id.ToString());
+                req.Headers.Add(TimestampHeader, timestamp);
+                req.Headers.Add(SignatureHeader, Sign(Unprotect(s.SecretProtected), timestamp, d.Payload));
+                req.Headers.UserAgent.ParseAdd("YubikeyLifecycleManager-Webhook/1");
+                using var res = await client.SendAsync(req, ct);
+                status = (int)res.StatusCode;
+                if (!res.IsSuccessStatusCode) error = $"HTTP {status}";
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or CryptographicException)
+            {
+                error = ex is TaskCanceledException ? L.T("Zeitüberschreitung") : ex.Message;
+            }
         d.LastStatusCode = status;
         d.LastError = error;
         s.LastDeliveryAt = DateTimeOffset.UtcNow;

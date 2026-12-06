@@ -163,7 +163,7 @@ public static class HostingEndpoints
             var user = await cu.RequireAsync(Permission.ManageSettings);
             var (publicUrl, addressChanged, settings) = await hosting.ApplyAsync(body.Settings, body.EntraConfirmed, AuditService.User(user), ct);
             return Results.Accepted(value: new { publicUrl, addressChanged, settings });
-        });
+        }).RequireRecentSignIn();
 
         g.MapGet("/root-ca", async (CurrentUser cu, UpdateService updates, CancellationToken ct) =>
         {
@@ -184,7 +184,7 @@ public static class HostingEndpoints
             var uris = RedirectUris(ValidUrl(body.PublicUrl));
             var (url, redirectUri, _) = setup.StartInteractiveSignIn(req, allowAutomatic: false);
             return Results.Ok(new { url, redirectUri, redirectUris = uris });
-        });
+        }).RequireRecentSignIn();
 
         g.MapPost("/entra/complete", async (EntraCompleteRequest body, CurrentUser cu, SetupService setup, IEntraBootstrap bootstrap,
             SetupSignInStore signIns, AuditService audit, CancellationToken ct) =>
@@ -208,7 +208,7 @@ public static class HostingEndpoints
             {
                 signIns.Clear();
             }
-        });
+        }).RequireRecentSignIn();
     }
 
     public static IReadOnlyList<string> RedirectUris(string publicUrl)

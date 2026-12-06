@@ -22,7 +22,7 @@ public static class TenantEndpoints
         bool? ProtectAdmins = null, List<GroupRef>? ProtectedGroups = null, bool? RequireBreakglassRemovalApproval = null, ReminderSettingsRequest? Reminders = null);
 
     /// <summary>Lebenszyklus-Erinnerungen; fehlende Werte bleiben unverändert.</summary>
-    public sealed record ReminderSettingsRequest(bool? UnusedKeys, int? UnusedKeyDays, bool? NoSpareKey, bool? Leavers, bool? RetiredWithPasskey, bool? CreateTodos);
+    public sealed record ReminderSettingsRequest(bool? UnusedKeys, int? UnusedKeyDays, bool? NoSpareKey, bool? Leavers, bool? RetiredWithPasskey, bool? CreateTodos, bool? CustodianCheck = null, int? CustodianCheckDays = null);
     public sealed record OffboardRequest(bool Confirm);
 
     private sealed record ConsentState(Guid UserId, DateTimeOffset ExpiresAt, string Nonce);
@@ -56,6 +56,7 @@ public static class TenantEndpoints
         {
             UnusedKeys = t.RemindUnusedKeys, t.UnusedKeyDays, NoSpareKey = t.RemindNoSpareKey, Leavers = t.RemindLeavers,
             RetiredWithPasskey = t.RemindRetiredWithPasskey, CreateTodos = t.ReminderCreateTodos,
+            CustodianCheck = t.RemindCustodianCheck, t.CustodianCheckDays,
         },
     };
 
@@ -200,6 +201,12 @@ public static class TenantEndpoints
                     remindersChanged |= days != t.UnusedKeyDays;
                     t.UnusedKeyDays = days;
                 }
+                if (r.CustodianCheckDays is { } cdays)
+                {
+                    if (cdays is < 7 or > 730) throw ApiException.BadRequest("invalid", L.T("Der Abstand der Bestandsbestätigung muss zwischen 7 und 730 Tagen liegen."));
+                    remindersChanged |= cdays != t.CustodianCheckDays;
+                    t.CustodianCheckDays = cdays;
+                }
                 void Set(bool? value, Func<bool> get, Action<bool> set)
                 {
                     if (value is not { } v || v == get()) return;
@@ -211,6 +218,7 @@ public static class TenantEndpoints
                 Set(r.Leavers, () => t.RemindLeavers, v => t.RemindLeavers = v);
                 Set(r.RetiredWithPasskey, () => t.RemindRetiredWithPasskey, v => t.RemindRetiredWithPasskey = v);
                 Set(r.CreateTodos, () => t.ReminderCreateTodos, v => t.ReminderCreateTodos = v);
+                Set(r.CustodianCheck, () => t.RemindCustodianCheck, v => t.RemindCustodianCheck = v);
             }
             audit.Add(AuditService.User(user), AuditActions.TenantUpdated, t.Id, details: body);
             var protectionAfter = new { t.RequireBreakglassApproval, t.RequireBreakglassRemovalApproval, t.ProtectAdmins, protectedGroups = t.ProtectedGroups.Select(x => x.Name).ToList() };
@@ -327,6 +335,6 @@ public static class TenantEndpoints
                 removeServicePrincipalUrl = $"https://entra.microsoft.com/#view/Microsoft_AAD_IAM/ManagedAppMenuBlade/~/Overview/appId/{s.ClientId}",
                 instructions = L.F($"Entfernen Sie im Kunden-Tenant die Unternehmensanwendung „Yubikey Lifecycle Manager“ (Entra Admin Center → Unternehmensanwendungen → Eigenschaften → Löschen). Die Daten in der Plattform werden am {t.DataDeletionDueAt:dd.MM.yyyy} gelöscht; vorher können Sie sie exportieren."),
             });
-        });
+        }).RequireRecentSignIn();
     }
 }

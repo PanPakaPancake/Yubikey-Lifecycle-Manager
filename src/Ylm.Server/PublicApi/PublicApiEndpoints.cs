@@ -139,7 +139,7 @@ public static class PublicApiEndpoints
         {
             var tenantIds = await ScopeAsync(p, db, tenant);
             return TypedResults.Ok(await reminders.BuildAsync(tenantIds));
-        }).WithTags("Berichte").WithSummary("Lebenszyklus-Erinnerungen").WithDescription($"Offene Erinnerungen der Tenants, die sie eingeschaltet haben: Keys lange nicht benutzt (UnusedKey), Personen ohne Ersatz-Key (NoSpareKey), ausgeschiedene Personen mit aktivem Key (Leaver), gesperrte oder ausgemusterte Keys mit Passkey in Entra (RetiredWithPasskey). Ausgeblendete Erinnerungen fehlen.{tenantHint}").RequireScope(ApiScopes.ReportsRead);
+        }).WithTags("Berichte").WithSummary("Lebenszyklus-Erinnerungen").WithDescription($"Offene Erinnerungen der Tenants, die sie eingeschaltet haben: Keys lange nicht benutzt (UnusedKey), Personen ohne Ersatz-Key (NoSpareKey), ausgeschiedene Personen mit aktivem Key (Leaver), gesperrte oder ausgemusterte Keys mit Passkey in Entra (RetiredWithPasskey), fällige Bestandsbestätigung geteilter und Breakglass-Keys (CustodianCheck). Ausgeblendete Erinnerungen fehlen.{tenantHint}").RequireScope(ApiScopes.ReportsRead);
 
         g.MapGet("/summary", async (ClaimsPrincipal p, string? tenant, DashboardService dash, YlmDbContext db) =>
         {
@@ -300,7 +300,7 @@ public static class PublicApiEndpoints
                 details: new { key.Prefix, key.ExpiresAt, key.AllTenants, key.TenantIds, key.Scopes });
             await db.SaveChangesAsync();
             return Results.Ok(new { key.Id, key.Name, key.Prefix, key.ExpiresAt, apiKey = $"ylm_{prefix}_{secret}" });
-        });
+        }).RequireRecentSignIn();
 
         g.MapPut("/{id:guid}/scope", async (Guid id, UpdateApiKeyRequest body, CurrentUser cu, YlmDbContext db, AuditService audit) =>
         {
@@ -317,7 +317,7 @@ public static class PublicApiEndpoints
                 details: new { key.Prefix, before, after = new { key.AllTenants, key.TenantIds, key.Scopes } });
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).RequireRecentSignIn();
 
         g.MapDelete("/{id:guid}", async (Guid id, CurrentUser cu, YlmDbContext db, AuditService audit) =>
         {
@@ -327,6 +327,6 @@ public static class PublicApiEndpoints
             audit.Add(AuditService.User(user), AuditActions.ApiKeyRevoked, null, target: key.Name, details: new { key.Prefix });
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).RequireRecentSignIn();
     }
 }

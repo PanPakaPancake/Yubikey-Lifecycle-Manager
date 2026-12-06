@@ -7,7 +7,7 @@ A self-hosted platform for IT admins who hand out YubiKeys to people in **Micros
 ![Overview of all tenants in the demo](docs/bilder/readme/overview.png)
 
 > [!NOTE]
-> The user interface and most of the documentation are currently in **German**. English UI support is in progress. All screenshots show the built-in [demo](docs/DEMO.md) with made-up data.
+> The user interface is available in **English and German** (it follows the browser language and can be switched with the DE/EN button). Most detailed guides are written in German; English versions of installation, operations, signing and permissions are linked below. All screenshots show the built-in [demo](docs/DEMO.md) with made-up data.
 
 ## Features
 
@@ -34,7 +34,7 @@ A self-hosted platform for IT admins who hand out YubiKeys to people in **Micros
 | Server and web UI | Operation, data storage and all calls to Microsoft Graph. Runs in Docker (ASP.NET Core, React, PostgreSQL). |
 | Windows agent and tray app | Talks to the YubiKey plugged into the admin's PC: reads serial number and firmware, sets the PIN, performs the registration. Connects outbound to the server. |
 
-A browser alone cannot register a security key on behalf of someone else: the passkey has to be created for Microsoft's relying party (`login.microsoft.com`), and a browser on your own domain can neither do that nor set a PIN or read the serial number. That is why a small agent runs on the admin's Windows PC. Background (German): [project planning](docs/PLANUNG.md).
+A browser alone cannot register a security key on behalf of someone else: the passkey has to be created for Microsoft's relying party (`login.microsoft.com`), and a browser on your own domain can neither do that nor set a PIN or read the serial number. That is why a small agent runs on the admin's Windows PC. Background (German): [original project planning](docs/archiv/PLANUNG.md).
 
 ## Try the demo (no Entra needed)
 
@@ -67,23 +67,25 @@ Both scripts create a `.env` with random secrets, pull the released images from 
 1. Open `https://<address>/setup`, enter the setup token and sign in as a Global Administrator of your Entra tenant. The platform creates its own app registration, certificate and admin consent.
 2. Under **Mein Agent** (My agent), download the agent MSI and install it on the admin PC, create a pairing code and pair the tray app with the platform address.
 
-The platform is not meant to be exposed to the internet. Step-by-step guides with pictures (German): [Installation](docs/INSTALLATION.md), [Operations and all install variants](docs/BETRIEB.md).
+The platform is not meant to be exposed to the internet. Step-by-step guides with pictures: [Installation](docs/en/INSTALLATION.md), [Operations and all install variants](docs/en/OPERATIONS.md).
 
 ## Documentation
 
 - [Demo with sample data](docs/DEMO.md)
-- [Installation guide with pictures](docs/INSTALLATION.md) (German)
-- [Operations: install variants, HTTPS, backup, updates, uninstall](docs/BETRIEB.md) (German)
-- [Practical test with a real tenant and YubiKey](docs/TESTANLEITUNG-V1.md) (German)
-- [Project planning and design decisions](docs/PLANUNG.md) (German)
-- [Code signing of the agent](docs/SIGNIERUNG.md) (German)
+- [Installation guide with pictures](docs/en/INSTALLATION.md) ([German](docs/INSTALLATION.md))
+- [Operations: install variants, HTTPS, backup, updates, monitoring, uninstall](docs/en/OPERATIONS.md) (summary; full German version: [BETRIEB.md](docs/BETRIEB.md))
+- [Permissions and privacy: Graph permissions, stored data, retention](docs/en/PERMISSIONS-PRIVACY.md) ([German](docs/BERECHTIGUNGEN-DATENSCHUTZ.md))
+- [Code signing of the agent and the container images](docs/en/SIGNING.md) ([German](docs/SIGNIERUNG.md))
+- [Roadmap](docs/ROADMAP.md) (German, with English summary)
+- [Changelog](CHANGELOG.md)
+- Archive (German, no longer maintained): [original project planning](docs/archiv/PLANUNG.md), [practical test checklist V1](docs/archiv/TESTANLEITUNG-V1.md)
 - REST API: interactive reference at `/api/docs` on your installation
 
 ## Status
 
 The project is under active development (versions 0.x) and used in practice. What changed in each version is shown in the app (click the version number) and on the [releases page](https://github.com/PanPakaPancake/Yubikey-Lifecycle-Manager/releases).
 
-Business logic and the complete backend flow are covered by automated tests with a simulated YubiKey and a simulated Microsoft Graph. Registration on behalf of users uses Microsoft Graph's beta endpoint (`fido2Methods/creationOptions`), which Microsoft may still change.
+Business logic and the complete backend flow are covered by automated tests with a simulated YubiKey and a simulated Microsoft Graph. Registration on behalf of users uses Microsoft Graph v1.0 (`fido2Methods/creationOptions`) and falls back to the beta endpoint where a cloud does not offer v1.0 yet.
 
 ## Contributing
 

@@ -146,3 +146,21 @@
 .ro-device-box { margin: 1px 0 2px; }
 .ro-device-link { margin-left: 8px; font-weight: 500; }
 .ro-device-box .ro-device-warn { color: var(--warn); }
+
+/* Assistent „Key verloren oder defekt“ */
+.replace-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.replace-steps li { display: flex; gap: 10px; align-items: flex-start; }
+.replace-steps li.done > svg { color: var(--ok); flex: none; margin-top: 2px; }
+.replace-steps li.failed > svg { color: var(--error); flex: none; margin-top: 2px; }
+
+/* Verlauf der Rollout-Übersicht */
+.ro-history { margin-top: 16px; }
+.ro-history .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ro-chart { position: relative; }
+.ro-chart svg { width: 100%; height: auto; display: block; }
+.ro-chart-grid { stroke: var(--line); stroke-width: 1; }
+.ro-chart-axis { fill: var(--muted); font-size: 11px; }
+.ro-chart-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ro-chart-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.ro-chart-dot { fill: var(--accent); stroke: var(--surface, #fff); stroke-width: 2; }
+.ro-chart-tip { position: absolute; top: 4px; transform: translateX(-50%); background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 12px; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, .08); }

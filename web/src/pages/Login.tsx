@@ -66,7 +66,7 @@ export default function LoginPage({ setupComplete }: { setupComplete: boolean })
   const passkeyLogin = () => passkey.run(async () => {
     const { requestId, options } = await api.post<{ requestId: string; options: Record<string, unknown> }>('/auth/passkey/options');
     let response;
-    try { response = await getPasskey(options); } catch (e) { throw new Error(passkeyError(e)); }
+    try { response = await getPasskey(options); } catch (e) { throw new Error(passkeyError(e), { cause: e }); }
     await api.post('/auth/passkey/login', { requestId, response });
     window.location.href = returnUrl;
   });

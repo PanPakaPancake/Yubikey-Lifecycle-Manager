@@ -7,7 +7,15 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, url: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+/**
+ * Kritische Aktionen verlangt der Server mit frischer Anmeldung (403 reauth_required). Die Oberfläche registriert
+ * hier einen Dialog (reauth.tsx), der Passkey, Microsoft-Anmeldung oder Passwort + TOTP abfragt; danach wird die
+ * Anfrage einmal wiederholt. Ohne Dialog oder bei Abbruch bleibt es beim Fehler.
+ */
+let reauthHandler: (() => Promise<boolean>) | null = null;
+export function setReauthHandler(handler: (() => Promise<boolean>) | null) { reauthHandler = handler; }
+
+async function request<T>(method: string, url: string, body?: unknown, headers: Record<string, string> = {}, retried = false): Promise<T> {
   const init: RequestInit = { method, credentials: 'same-origin', headers: { 'X-YLM-CSRF': '1', 'X-YLM-Language': language(), ...headers } };
   if (body !== undefined) {
     if (typeof body === 'string') {
@@ -33,6 +41,8 @@ async function request<T>(method: string, url: string, body?: unknown, headers: 
     } catch {
       /* not json */
     }
+    if (res.status === 403 && code === 'reauth_required' && !retried && reauthHandler && await reauthHandler())
+      return request<T>(method, url, body, headers, true);
     throw new ApiError(res.status, code, message, details);
   }
   if (res.status === 204 || res.status === 202 && res.headers.get('content-length') === '0') return undefined as T;
@@ -100,8 +110,8 @@ export interface Tenant {
 }
 
 /** Lebenszyklus-Erinnerungen eines Tenants (alle standardmäßig aus). */
-export interface ReminderSettings { unusedKeys: boolean; unusedKeyDays: number; noSpareKey: boolean; leavers: boolean; retiredWithPasskey: boolean; createTodos: boolean }
-export const anyReminder = (r?: ReminderSettings) => !!r && (r.unusedKeys || r.noSpareKey || r.leavers || r.retiredWithPasskey);
+export interface ReminderSettings { unusedKeys: boolean; unusedKeyDays: number; noSpareKey: boolean; leavers: boolean; retiredWithPasskey: boolean; createTodos: boolean; custodianCheck: boolean; custodianCheckDays: number }
+export const anyReminder = (r?: ReminderSettings) => !!r && (r.unusedKeys || r.noSpareKey || r.leavers || r.retiredWithPasskey || r.custodianCheck);
 
 export interface Registration {
   id: string; entraUserId: string; userPrincipalName: string; userDisplayName?: string; entraMethodId: string; displayName?: string;
@@ -117,7 +127,7 @@ export interface YubiKey {
   /** Werte der Zusatzfelder mit „Als Tag zeigen“; nur in der Inventarliste gefüllt. */
   fieldTags?: FieldTag[];
   pinChangeForced?: boolean; createdAt: string; updatedAt: string; statusChangedAt: string; advisories: Advisory[];
-  usage: KeyUsage; custodian?: string | null; identifiedAt?: string | null; identifiedManually?: boolean;
+  usage: KeyUsage; custodian?: string | null; identifiedAt?: string | null; identifiedManually?: boolean; custodianConfirmedAt?: string | null;
   nextStates: KeyStatus[]; registrations: Registration[];
 }
 

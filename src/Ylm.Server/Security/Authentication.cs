@@ -109,7 +109,7 @@ public static class ClientAssertion
 }
 
 /// <summary>Maps an Entra login to a platform user (Owner, Operator, Helpdesk, Auditor).</summary>
-public sealed class PlatformSignIn(YlmDbContext db, AuditService audit, IOptions<YlmOptions> options, ILogger<PlatformSignIn> logger)
+public sealed class PlatformSignIn(YlmDbContext db, AuditService audit, IOptions<YlmOptions> options, ILogger<PlatformSignIn> logger, TimeProvider clock)
 {
     public string? LastError { get; private set; }
     /// <summary>Anmeldemethoden laut Token (amr) bei abgelehnter Anmeldung, für einen verständlichen Hinweis.</summary>
@@ -165,7 +165,7 @@ public sealed class PlatformSignIn(YlmDbContext db, AuditService audit, IOptions
         user.LastLoginAt = DateTimeOffset.UtcNow;
         audit.Add(AuditService.User(user), AuditActions.Login, details: new { method = "entra" });
         await db.SaveChangesAsync();
-        return BuildPrincipal(user, AuthSchemes.Entra);
+        return BuildPrincipal(user, AuthSchemes.Entra, clock);
     }
 
     private async Task<ClaimsPrincipal?> DenyAsync(string code, string upn, string message)
@@ -176,12 +176,14 @@ public sealed class PlatformSignIn(YlmDbContext db, AuditService audit, IOptions
         return null;
     }
 
-    public static ClaimsPrincipal BuildPrincipal(PlatformUser user, string authType) =>
+    /// <param name="clock">Für den Anmeldezeitpunkt (Claim ylm_auth_time); in Tests verstellbar.</param>
+    public static ClaimsPrincipal BuildPrincipal(PlatformUser user, string authType, TimeProvider? clock = null) =>
         new(new ClaimsIdentity(
         [
             new Claim(YlmClaims.UserId, user.Id.ToString()),
             new Claim(ClaimTypes.Name, user.DisplayName),
             new Claim("upn", user.Upn),
+            new Claim(YlmClaims.AuthTime, (clock ?? TimeProvider.System).GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture)),
         ], authType, ClaimTypes.Name, ClaimTypes.Role));
 }
 

@@ -60,11 +60,15 @@ Alle Varianten, Datensicherung, Updates und Umzug: [Betrieb und Installation](do
 ## Dokumentation
 
 - [Demo mit Beispieldaten](docs/DEMO.md)
-- [Projektplanung](docs/PLANUNG.md)
 - [Installationsanleitung mit Bildern](docs/INSTALLATION.md)
 - [Betrieb und Installation](docs/BETRIEB.md)
-- [Testanleitung V1 (Praxistest mit Tenant und YubiKey)](docs/TESTANLEITUNG-V1.md)
+- [Berechtigungen und Datenschutz](docs/BERECHTIGUNGEN-DATENSCHUTZ.md)
 - [Signierung des Agents (SignPath)](docs/SIGNIERUNG.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Versionsverlauf](CHANGELOG.md)
+- [PDFsharp: Version und Lizenz](docs/PDFSHARP.md)
+- Archiv (nicht mehr gepflegt): [ursprüngliche Projektplanung](docs/archiv/PLANUNG.md), [Testanleitung V1 als Prüfliste für einen Praxistest](docs/archiv/TESTANLEITUNG-V1.md)
+- English: [Installation](docs/en/INSTALLATION.md), [Operations](docs/en/OPERATIONS.md), [Permissions and privacy](docs/en/PERMISSIONS-PRIVACY.md), [Signing](docs/en/SIGNING.md)
 
 ## Projektstruktur
 
@@ -84,7 +88,7 @@ Das Projekt ist in aktiver Entwicklung (Versionen 0.x). Was sich in welcher Vers
 
 Umgesetzt sind unter anderem: Tenant-On-/Offboarding mit Prüfungen und „Jetzt beheben“, Rollen und Zuständigkeiten, Audit-Log mit Hash-Kette, Entra-Sync, Inventar mit Lager, Partnerlager, Zusatzfeldern, Tags und „Wer hat welchen Key“, Profile mit Firmware-Prüfung, Einzel- und Stapelregistrierung, geteilte Keys und Breakglass mit optionaler Vier-Augen-Freigabe, PIN-Briefe mit eigenem Layout, Passkey-Rollout mit TAP, Yubico-Sicherheitshinweise, Dashboard mit Export, REST-API mit Rechten pro Schlüssel, Webhooks, Mail-Alarme und Mail-Berichte, Whitelabeling sowie Update per Klick für Server und Agent.
 
-Automatisch getestet sind die Fachlogik und der komplette Ablauf im Backend mit simuliertem YubiKey und simuliertem Microsoft Graph. Die Registrierung on Behalf nutzt die Beta-Schnittstelle von Microsoft Graph (`fido2Methods/creationOptions`), die Microsoft noch ändern kann.
+Automatisch getestet sind die Fachlogik und der komplette Ablauf im Backend mit simuliertem YubiKey und simuliertem Microsoft Graph. Die Registrierung on Behalf nutzt Microsoft Graph v1.0 (`fido2Methods/creationOptions`) und weicht auf die Beta-Schnittstelle aus, wo eine Cloud v1.0 noch nicht anbietet.
 
 Die Liste der YubiKey-AAGUIDs (`src/Ylm.Core/YubicoAaguids.cs`) sollte vor dem produktiven Einsatz mit der von Yubico veröffentlichten Liste abgeglichen werden.
 

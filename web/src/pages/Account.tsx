@@ -21,7 +21,7 @@ export default function AccountPage() {
     if (name === null) return;
     const { requestId, options } = await api.post<{ requestId: string; options: Record<string, unknown> }>('/api/me/passkeys/options');
     let response;
-    try { response = await createPasskey(options); } catch (e) { throw new Error(passkeyError(e)); }
+    try { response = await createPasskey(options); } catch (e) { throw new Error(passkeyError(e), { cause: e }); }
     await api.post('/api/me/passkeys', { requestId, response, name });
     reload();
   });

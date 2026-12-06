@@ -138,12 +138,12 @@ if (-not $Version) {
 }
 Info "Version: $Version"
 
-New-Item -ItemType Directory -Force -Path (Join-Path $Dir 'deploy'), (Join-Path $Dir 'backups'), (Join-Path $Dir 'certs') -ErrorAction Stop | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $Dir 'deploy'), (Join-Path $Dir 'backups'), (Join-Path $Dir 'certs'), (Join-Path $Dir 'rclone') -ErrorAction Stop | Out-Null
 Set-Location $Dir -ErrorAction Stop
 if (Test-Path (Join-Path $Dir '.git')) {
     Info "$Dir ist ein Git-Checkout: Dateien kommen aus Git (git pull), es wird nichts heruntergeladen."
 } else {
-    foreach ($f in 'docker-compose.yml', 'deploy/Caddyfile', 'deploy/backup.sh', '.env.example') {
+    foreach ($f in 'docker-compose.yml', 'deploy/Caddyfile', 'deploy/backup.sh', 'deploy/offsite.sh', '.env.example') {
         $target = Join-Path $Dir $f
         $tmp = "$target.download"
         try { Invoke-WebRequest "$Raw/$Version/$f" -OutFile $tmp -UseBasicParsing -ErrorAction Stop }

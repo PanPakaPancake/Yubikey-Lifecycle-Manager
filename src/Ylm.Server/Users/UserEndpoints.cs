@@ -107,7 +107,7 @@ public static class UserEndpoints
             audit.Add(AuditService.User(actor), AuditActions.UserCreated, target: user.Upn, details: new { role = user.Role.ToString(), customRole = user.CustomRole?.Name, user.AllTenants, tenants = body.TenantIds, loginKind = user.LoginKind.ToString() });
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(user));
-        });
+        }).RequireRecentSignIn();
 
         g.MapPut("/{id:guid}", async (Guid id, UserRequest body, CurrentUser cu, YlmDbContext db, AuditService audit) =>
         {
@@ -122,7 +122,7 @@ public static class UserEndpoints
             audit.Add(AuditService.User(actor), AuditActions.UserUpdated, target: user.Upn, details: new { role = user.Role.ToString(), customRole = user.CustomRole?.Name, user.AllTenants, tenants = body.TenantIds, user.IsActive });
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(user));
-        });
+        }).RequireRecentSignIn();
     }
 
     private static async Task ApplyAsync(PlatformUser user, UserRequest body, YlmDbContext db)
