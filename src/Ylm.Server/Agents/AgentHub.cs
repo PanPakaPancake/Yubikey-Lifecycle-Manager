@@ -32,6 +32,8 @@ public sealed class AgentRegistry
         if (_agents.TryGetValue(agentId, out var a) && a.ConnectionId == connectionId) _agents.TryRemove(agentId, out _);
     }
 
+    public int Count => _agents.Count;
+
     public ConnectedAgent? Get(Guid agentId) => _agents.GetValueOrDefault(agentId);
 
     public IReadOnlyList<ConnectedAgent> ForUser(Guid userId) => _agents.Values.Where(a => a.UserId == userId).ToList();

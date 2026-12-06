@@ -103,6 +103,7 @@ public static class AuditActions
     public const string ReminderRetiredWithPasskey = "reminder.retired_with_passkey";
     public const string ReminderDismissed = "reminder.dismissed";
     public const string ReminderRestored = "reminder.restored";
+    public const string AuditAnchor = "audit.anchor";
 }
 
 public sealed record AuditActor(ActorType Type, Guid? Id, string? Name);
@@ -138,6 +139,34 @@ public sealed class AuditService(YlmDbContext db, IHttpContextAccessor http)
     {
         Add(actor, action, tenantId, keyId, target, details);
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Schreibt einen Anker (Sequenz und Hash des letzten Eintrags) als eigenen Eintrag, höchstens einmal je
+    /// <paramref name="interval"/> und nur, wenn seit dem letzten Anker etwas dazukam. Webhooks/Mail-Alarme mit dem
+    /// Ereignis audit.anchor tragen den Wert nach außen: Wer die Datenbank nachträglich umschreibt, muss die ganze
+    /// Kette neu berechnen, und dann passt der Hash an der verankerten Stelle nicht mehr zum Wert außerhalb.
+    /// </summary>
+    public static async Task<AuditEntry?> AnchorIfDueAsync(YlmDbContext db, AuditService audit, TimeSpan interval, DateTimeOffset now, CancellationToken ct = default)
+    {
+        if (interval <= TimeSpan.Zero) return null;
+        var head = await db.AuditEntries.AsNoTracking().OrderByDescending(a => a.Sequence)
+            .Select(a => new { a.Sequence, a.Hash, a.Timestamp, a.Action }).FirstOrDefaultAsync(ct);
+        if (head is null || head.Action == AuditActions.AuditAnchor) return null;
+        var last = await db.AuditEntries.AsNoTracking().Where(a => a.Action == AuditActions.AuditAnchor)
+            .OrderByDescending(a => a.Sequence).Select(a => (DateTimeOffset?)a.Timestamp).FirstOrDefaultAsync(ct);
+        if (last is { } at && now - at < interval) return null;
+        var entry = audit.Add(System, AuditActions.AuditAnchor, target: $"#{head.Sequence}",
+            details: new { sequence = head.Sequence, hash = head.Hash, timestamp = head.Timestamp });
+        await db.SaveChangesAsync(ct);
+        return entry;
+    }
+
+    /// <summary>Prüft einen außerhalb aufbewahrten Anker gegen die Kette: Eintrag vorhanden und gleicher Hash.</summary>
+    public async Task<bool> AnchorMatchesAsync(long sequence, string hash, CancellationToken ct = default)
+    {
+        var stored = await db.AuditEntries.AsNoTracking().Where(a => a.Sequence == sequence).Select(a => a.Hash).FirstOrDefaultAsync(ct);
+        return stored is not null && string.Equals(stored, hash.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Verifies the complete hash chain. Returns the first broken sequence or null.</summary>

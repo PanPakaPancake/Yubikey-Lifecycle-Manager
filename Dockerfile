@@ -25,6 +25,8 @@ RUN dotnet publish src/Ylm.Server/Ylm.Server.csproj -c Release -o /out/app --no-
 # Laufzeit: "chiseled" Ubuntu-Image (nur .NET-Laufzeit, ICU und Zeitzonen; keine Shell, kein Paketmanager),
 # dadurch kaum Pakete mit Schwachstellen. Neu gebaut wöchentlich bzw. bei Schwachstellen (rebuild.yml).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
+ARG VERSION=0.1.0-dev
+LABEL org.opencontainers.image.version=$VERSION
 WORKDIR /app
 COPY --from=build /out/app ./
 COPY --from=web /out/wwwroot ./wwwroot

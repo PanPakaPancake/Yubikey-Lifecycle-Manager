@@ -72,4 +72,4 @@ The server tests create and drop their own databases on that PostgreSQL instance
 
 ## Releases
 
-Releases are tagged by the maintainer. The release workflow builds the Docker images and the agent MSI, which is signed via the SignPath Foundation (see [docs/SIGNIERUNG.md](docs/SIGNIERUNG.md)).
+Releases are created by the maintainer with the workflow *Release erstellen* (Actions → Run workflow on `main`), which takes the version from the top section of `web/src/changelog.md`, checks that CI is green, sets the tag and starts the release workflow. The release workflow builds the Docker images and the agent MSI, which is signed via the SignPath Foundation (see [docs/SIGNIERUNG.md](docs/SIGNIERUNG.md)).

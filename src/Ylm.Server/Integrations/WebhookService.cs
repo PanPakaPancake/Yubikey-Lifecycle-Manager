@@ -74,6 +74,7 @@ public sealed class WebhookService(YlmDbContext db, IHttpClientFactory http, IDa
         new(AuditActions.ApiKeyScopeChanged, L.T("Sicherheit"), L.T("Rechte eines API-Schlüssels geändert")),
         new(AuditActions.AgentPaired, L.T("Sicherheit"), L.T("Agent gekoppelt")),
         new(AuditActions.TapCreated, L.T("Sicherheit"), L.T("Befristeter Zugriffspass (TAP) erzeugt")),
+        new(AuditActions.AuditAnchor, L.T("Sicherheit"), L.T("Audit-Log-Anker (Prüfwert der Hash-Kette, einmal täglich)")),
     ]);
 
     private static readonly HashSet<string> Exposed = Catalog.Select(c => c.Type).ToHashSet();
