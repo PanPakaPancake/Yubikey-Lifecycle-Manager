@@ -93,7 +93,8 @@ internal sealed class StatusForm : BentoForm
             _model.ForeColor = p.Ink;
             _serial.Text = $"SN {s.Key.SerialNumber}  ·  FW {s.Key.FirmwareVersion}";
             _badges.Controls.Add(new Pill(s.Key.SupportsForcePinChange ? L.T("PIN-Wechsel erzwingbar") : L.T("PIN-Wechsel nicht erzwingbar (FW < 5.7)"),
-                s.Key.SupportsForcePinChange ? p.Ok : p.Warn) { Margin = new Padding(0, 4, 6, 0) });
+                s.Key.SupportsForcePinChange ? p.Ok : p.Warn)
+            { Margin = new Padding(0, 4, 6, 0) });
             if (s.Key.PinIsSet) _badges.Controls.Add(new Pill(L.T("PIN gesetzt"), p.Cyan) { Margin = new Padding(0, 4, 6, 0) });
         }
 

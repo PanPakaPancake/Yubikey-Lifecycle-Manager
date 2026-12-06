@@ -2,7 +2,6 @@
 //   tr('Key registrieren'), tr('{n} Keys gesamt', { n })
 // Übersetzungen liegen in locales/<sprache>.ts. Fehlt eine Übersetzung, erscheint der deutsche Text.
 // Prüfung auf Vollständigkeit: npm run i18n:check (läuft auch in der CI).
-import en from './locales/en';
 
 export type Language = 'de' | 'en';
 export const languages: { id: Language; label: string }[] = [
@@ -11,7 +10,8 @@ export const languages: { id: Language; label: string }[] = [
 ];
 
 const storageKey = 'ylm-language';
-const dictionaries: Record<Language, Record<string, string> | null> = { de: null, en };
+// Englisch wird nur geladen, wenn es gebraucht wird (eigener Chunk, rund 200 kB), siehe loadDictionary().
+const dictionaries: Record<Language, Record<string, string> | null> = { de: null, en: null };
 
 function detect(): Language {
   // ?lang=en aus dem Link im PIN-Brief: die Infoseite erscheint in der Sprache des Briefs.
@@ -32,11 +32,16 @@ function detect(): Language {
 }
 
 // Wird beim ersten Import festgelegt, also bevor irgendein Modul Texte erzeugt.
-let current: Language = detect();
+const current: Language = detect();
 if (typeof document !== 'undefined') {
   document.documentElement.lang = current;
   // Für Downloads per Link (PDF, Excel): der Server liest die Sprache dann aus dem Cookie.
   try { document.cookie = `ylm-lang=${current}; path=/; max-age=31536000; SameSite=Lax`; } catch { /* Cookies gesperrt */ }
+}
+
+/** Lädt das Wörterbuch der aktuellen Sprache. main.tsx wartet darauf, bevor ein Modul Texte erzeugt. */
+export async function loadDictionary(): Promise<void> {
+  if (current === 'en' && !dictionaries.en) dictionaries.en = (await import('./locales/en')).default;
 }
 
 export const language = (): Language => current;

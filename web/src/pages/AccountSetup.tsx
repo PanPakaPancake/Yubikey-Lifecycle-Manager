@@ -40,7 +40,7 @@ function PasskeySetup({ token }: { token: string }) {
   const register = () => run(async () => {
     const { requestId, options } = await api.post<{ requestId: string; options: Record<string, unknown> }>('/auth/account-setup/passkey/options', { token });
     let response;
-    try { response = await createPasskey(options); } catch (e) { throw new Error(passkeyError(e)); }
+    try { response = await createPasskey(options); } catch (e) { throw new Error(passkeyError(e), { cause: e }); }
     await api.post('/auth/account-setup/passkey', { token, requestId, response, name });
     window.location.href = '/';
   });

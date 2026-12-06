@@ -503,12 +503,12 @@ public sealed class BatchService(
     /// <summary>All PIN letters of the batch that are still in memory for this admin, merged into one PDF for printing.</summary>
     public async Task<(byte[] Pdf, string FileName, int Count)> MergedLettersAsync(RegistrationBatch batch, PlatformUser actor, IReadOnlyCollection<Guid>? itemIds, CancellationToken ct = default)
     {
-        var pdfs = batch.Items
+        var found = batch.Items
             .Where(i => i.Status == BatchItemStatus.Done && i.PinLetterId is not null && (itemIds is null || itemIds.Count == 0 || itemIds.Contains(i.Id)))
-            .Select(i => letters.Get(i.PinLetterId!.Value, actor.Id))
-            .Where(l => l is not null)
-            .Select(l => l!.Value.Pdf)
+            .Select(i => (Id: i.PinLetterId!.Value, Letter: letters.Get(i.PinLetterId!.Value, actor.Id)))
+            .Where(l => l.Letter is not null)
             .ToList();
+        var pdfs = found.Select(l => l.Letter!.Value.Pdf).ToList();
         if (pdfs.Count == 0)
             throw new ApiException(410, "expired", L.T("Keine PIN-Briefe mehr verfügbar. PINs werden nicht gespeichert; die Briefe liegen nur 4 Stunden im Arbeitsspeicher und nur für den Admin, der registriert hat."));
         using var output = new PdfDocument();
@@ -521,6 +521,7 @@ public sealed class BatchService(
         }
         using var ms = new MemoryStream();
         output.Save(ms, false);
+        foreach (var l in found) letters.MarkDownloaded(l.Id);
         await audit.WriteAsync(AuditService.User(actor), AuditActions.PinLetterDownloaded, batch.TenantId, target: $"PIN-Briefe {batch.Name}", details: new { batch = batch.Id, letters = pdfs.Count });
         var safeName = string.Concat(batch.Name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
         return (ms.ToArray(), L.F($"PIN-Briefe {safeName}.pdf"), pdfs.Count);
