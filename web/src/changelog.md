@@ -13,6 +13,9 @@ Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:
 - Sicherheit: Kritische Aktionen verlangen eine frische Anmeldung. Liegt die Anmeldung länger als 15 Minuten zurück, fragt die Plattform vor dem Anlegen oder Ändern von Benutzern, Rollen und API-Schlüsseln, beim Anmeldeverfahren, bei Benachrichtigungszielen, Hosting, App-Zertifikat und Tenant-Offboarding noch einmal nach Passkey, Microsoft-Anmeldung bzw. Passwort und TOTP. Eine offen gelassene oder gestohlene Sitzung reicht dafür nicht mehr.
 - Sicherheit: Agents, die sich 90 Tage nicht gemeldet haben (z. B. ausgemusterte Admin-PCs), werden automatisch entkoppelt; der Eintrag steht im Audit-Log. Bei Bedarf einfach neu koppeln.
 - Sicherheit: Jeder Endpunkt der Plattform verlangt jetzt standardmäßig eine Anmeldung; öffentliche Endpunkte sind ausdrücklich freigegeben und werden automatisch geprüft.
+- Sicherheit: Update auf Fido2 4.3.3 (zusätzliche Prüfungen bei der Passkey-Anmeldung) sowie neuere Versionen von Npgsql und Yubico-SDK.
+- Verbessert: Die Registrierung im Auftrag nutzt jetzt die stabile Schnittstelle von Microsoft Graph (v1.0) statt der Beta-Version. Wo eine Microsoft-Cloud v1.0 noch nicht anbietet, weicht die Plattform automatisch auf beta aus.
+- Behoben: Ein Update oder die Sicherheitsupdates der Container konnten PIN-Briefe löschen, die noch niemand heruntergeladen hatte (PINs werden nie gespeichert, die Keys mussten dann zurückgesetzt werden). Solange Registrierungen laufen oder PIN-Briefe offen sind, fragt die Plattform jetzt nach und startet erst nach Bestätigung neu. Die nächtlichen Sicherheitsupdates warten in diesem Fall bis zu 4 Stunden.
 
 ## 0.14.3 · 2026-12-01
 - Neu: Nacherfassen geht jetzt auch von Hand, ohne Agent und ohne den Key am PC (Nacherfassen → „Manuell eintragen“). Seriennummer und Firmware kommen z. B. aus Yubico Authenticator beim Nutzer, das Modell ist mit dem Wert aus Entra vorbelegt. Der Weg per Agent bleibt der empfohlene.

@@ -305,7 +305,7 @@ Benötigte Anwendungsberechtigungen (Microsoft Graph): `UserAuthenticationMethod
 
 ### Neue Version veröffentlichen (Entwicklung)
 
-Vorher in `web/src/changelog.md` einen Abschnitt für die neue Version ergänzen (daraus entstehen Versionsverlauf und Release-Notes). Dann Tag setzen und pushen, z. B. `git tag v0.14.0 && git push origin v0.14.0`. Der Workflow `Release` baut das Agent-MSI, legt es ins Server-Image, veröffentlicht `ghcr.io/panpakapancake/yubikey-lifecycle-manager` und das Updater-Image auf GHCR und erstellt das GitHub-Release mit dem MSI. In einem Fork müssen die Pakete auf GHCR einmalig auf „Public“ gestellt werden, damit Installationen sie ohne Anmeldung laden können.
+Vorher in `web/src/changelog.md` einen Abschnitt für die neue Version ergänzen (daraus entstehen Versionsverlauf und Release-Notes). Dann auf GitHub unter **Actions → Release erstellen → Run workflow** (Branch `main`) starten. Der Workflow nimmt die oberste Version aus dem Changelog (oder die eingegebene), prüft, dass es den Tag noch nicht gibt und alle Checks für den aktuellen Stand von `main` grün sind, setzt den Tag und startet den Workflow `Release`. Ein Git-Checkout ist dafür nicht nötig. Von Hand geht es weiterhin mit `git tag v0.14.0 && git push origin v0.14.0`. Der Workflow `Release` baut das Agent-MSI, legt es ins Server-Image, veröffentlicht `ghcr.io/panpakapancake/yubikey-lifecycle-manager` und das Updater-Image auf GHCR und erstellt das GitHub-Release mit dem MSI. In einem Fork müssen die Pakete auf GHCR einmalig auf „Public“ gestellt werden, damit Installationen sie ohne Anmeldung laden können.
 
 ### Benutzer und Anmeldung
 

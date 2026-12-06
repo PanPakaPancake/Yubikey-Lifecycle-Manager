@@ -41,6 +41,7 @@ public static class RegistrationEndpoints
         {
             var user = await cu.GetAsync();
             var letter = letters.Get(id, user.Id) ?? throw new ApiException(410, "expired", L.T("Der PIN-Brief ist nicht mehr verfügbar. PINs werden nicht gespeichert."));
+            letters.MarkDownloaded(id);
             await audit.WriteAsync(AuditService.User(user), AuditActions.PinLetterDownloaded, target: letter.FileName);
             return Results.File(letter.Pdf, "application/pdf", letter.FileName);
         });

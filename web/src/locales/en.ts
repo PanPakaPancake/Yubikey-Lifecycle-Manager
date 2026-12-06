@@ -2357,6 +2357,13 @@ const en: Record<string, string> = {
   "Für diese Aktion ist eine frische Anmeldung nötig, damit eine offen gelassene oder gestohlene Sitzung allein nicht reicht.": "This action needs a fresh sign-in, so that a session left open or stolen is not enough on its own.",
   "Sie werden zu Microsoft weitergeleitet und kommen danach auf diese Seite zurück. Führen Sie die Aktion dann bitte noch einmal aus.": "You will be redirected to Microsoft and then return to this page. Please run the action again afterwards.",
   "Bitte stecken Sie Ihren Sicherheitsschlüssel ein und berühren Sie ihn, wenn er blinkt.": "Please plug in your security key and touch it when it blinks.",
+  "Die Plattform ist dabei kurz nicht erreichbar.": "The platform will be unavailable for a short time.",
+  "Gerade laufen {jobs} Vorgänge mit dem Agent und {letters} PIN-Briefe sind noch nicht heruntergeladen. Ein Neustart bricht die Vorgänge ab und löscht die PIN-Briefe; die betroffenen Keys müssten zurückgesetzt werden.": "{jobs} operations with the agent are running and {letters} PIN letters have not been downloaded yet. A restart aborts the operations and deletes the PIN letters; the affected keys would have to be reset.",
+  "Trotzdem aktualisieren": "Update anyway",
+  "Trotzdem einspielen": "Install anyway",
+  "Neustart": "Restart",
+  "besser später": "better later",
+  "{jobs} laufende Vorgänge, {letters} PIN-Briefe noch nicht heruntergeladen. Die nächtlichen Sicherheitsupdates warten darauf bis zu 4 Stunden.": "{jobs} running operations, {letters} PIN letters not downloaded yet. The nightly security updates wait up to 4 hours for them.",
 };
 
 export default en;
