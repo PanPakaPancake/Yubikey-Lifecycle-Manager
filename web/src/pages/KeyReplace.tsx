@@ -11,6 +11,16 @@ import '../rollout.css';
 
 interface TapResult { userId: string; upn: string; displayName?: string | null; pass?: string | null; lifetimeInMinutes?: number | null; isUsableOnce?: boolean | null; error?: string | null }
 
+type Reason = 'Lost' | 'Defective' | 'Stolen' | 'Other';
+
+/** Was die Auswahl bedeutet und was danach sinnvoll ist. */
+const reasonHelp: Record<Reason, string> = {
+  Lost: tr("Verloren: Der Key ist nicht mehr auffindbar, z. B. liegen gelassen oder verlegt. Wer ihn findet, bräuchte zusätzlich die PIN, trotzdem wird er sofort gesperrt. Taucht er wieder auf und ist nicht ausgemustert, kann er zurückgesetzt und neu vergeben werden."),
+  Defective: tr("Defekt: Der Key ist noch da, funktioniert aber nicht mehr, z. B. wird er nicht erkannt oder ist beschädigt. Ist nur die PIN gesperrt, reicht „Zurücksetzen“, dafür muss nicht gesperrt werden. Ausmustern ist hier nicht vorausgewählt, falls der Key noch geprüft, zurückgesetzt oder reklamiert werden soll."),
+  Stolen: tr("Gestohlen: Der Key wurde entwendet, z. B. zusammen mit Tasche oder Laptop. Technisch wie „Verloren“, aber ein Sicherheitsvorfall: Die Anmeldungen der Person in Entra prüfen und den Vorfall intern melden. Der Key sollte nicht zurück in den Bestand."),
+  Other: tr("Sonstiges: Jeder andere Grund, z. B. die Person ist ausgeschieden und gibt den Key nicht zurück. Bitte in der Notiz kurz festhalten, was passiert ist."),
+};
+
 interface Outcome { locked: boolean; retired: boolean; retireError?: string; taps: TapResult[]; tapError?: string }
 
 /**
@@ -23,13 +33,16 @@ export function ReplaceKeyModal({ keyItem, approvalId, onClose, onChanged }: { k
   const toast = useToast();
   const { busy, error, run } = useAction();
   const people = uniquePeople(keyItem.registrations.filter((r) => !r.removedAt));
-  const [reason, setReason] = useState<'Lost' | 'Defective' | 'Stolen'>('Lost');
+  const [reason, setReason] = useState<Reason>('Lost');
   const [note, setNote] = useState('');
   const canRetire = can('RetireKeys');
   const canTap = can('IssueTemporaryAccessPass') && !!keyItem.tenantId && people.length > 0;
   const [retire, setRetire] = useState(canRetire);
-  const [tap, setTap] = useState(canTap);
+  // Bei geteilten und Breakglass-Keys ist ein TAP für alle Konten selten gewollt, daher dort nur auf Wunsch.
+  const [tap, setTap] = useState(canTap && keyItem.usage === 'Personal');
   const [outcome, setOutcome] = useState<Outcome>();
+  // Ein defekter Key wird oft noch geprüft, zurückgesetzt oder reklamiert, deshalb dort nicht gleich ausmustern.
+  const pickReason = (r: Reason) => { setReason(r); if (canRetire) setRetire(r !== 'Defective'); };
 
   const submit = () => run(async () => {
     await api.post<YubiKey>(`/api/keys/${keyItem.id}/lock`, { reason, note: note.trim() || null, approvalId });
@@ -98,8 +111,10 @@ export function ReplaceKeyModal({ keyItem, approvalId, onClose, onChanged }: { k
       {people.length > 0 && <p><strong>{tr("Betroffen:")}</strong> {people.map((p) => p.userDisplayName ? `${p.userDisplayName} (${p.userPrincipalName})` : p.userPrincipalName).join(', ')}</p>}
       <Field label={tr("Was ist passiert?")}>
         <div className="segmented">
-          {(['Lost', 'Defective', 'Stolen'] as const).map((r) => <button key={r} type="button" className={reason === r ? 'on' : ''} onClick={() => setReason(r)}>{lockReasons[r]}</button>)}
+          {(['Lost', 'Defective', 'Stolen', 'Other'] as const).map((r) => <button key={r} type="button" className={reason === r ? 'on' : ''} aria-pressed={reason === r} onClick={() => pickReason(r)}>{lockReasons[r]}</button>)}
         </div>
+        <p className="small" aria-live="polite">{reasonHelp[reason]}</p>
+        <p className="small muted">{tr("Gesperrt wird in jedem Fall gleich: Die Passkeys des Keys verschwinden aus Entra ID. Der Grund steht danach am Key und im Audit-Log und bestimmt die Empfehlung zum Ausmustern.")}</p>
       </Field>
       <Field label={tr("Notiz (optional)")}><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></Field>
       <Info tone="warn">{tr("Die Passkeys dieses Keys werden sofort in Entra ID entfernt.")}</Info>

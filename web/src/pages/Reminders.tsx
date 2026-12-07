@@ -29,7 +29,7 @@ export const reminderKinds: { kind: ReminderKind; id: string; icon: IconName; ti
   { kind: 'RetiredWithPasskey', id: 'gesperrt-mit-passkey', icon: 'shield', title: tr("Gesperrte oder ausgemusterte Keys mit Passkey in Entra"), setting: 'retiredWithPasskey',
     action: (n) => tr("{n} gesperrte(r) oder ausgemusterte(r) Key(s) mit Passkey in Entra", { n }),
     what: tr("Bei uns gesperrt bzw. ausgemustert, in Entra ist der Passkey aber noch angemeldet und funktioniert."),
-    todo: tr("Am Key „Sperren“ erneut ausführen oder den Passkey in Entra löschen.") },
+    todo: tr("Den Passkey in Entra löschen, z. B. auf der Rollout-Seite über „Methoden entfernen“.") },
   { kind: 'UnusedKey', id: 'ungenutzt', icon: 'history', title: tr("Keys lange nicht benutzt"), setting: 'unusedKeys',
     action: (n) => tr("{n} Key(s) lange nicht benutzt", { n }),
     what: tr("Laut Entra hat sich mit diesem Passkey länger als die eingestellte Zeit niemand angemeldet."),

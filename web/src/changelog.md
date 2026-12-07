@@ -7,6 +7,9 @@ Version als Beschreibung des GitHub-Releases (und damit als "Was ist neu" beim U
 Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:".
 -->
 
+## 0.14.5 · 2026-12-08
+- Verbessert: Der Knopf „Sperren“ am Key entfällt, gesperrt wird jetzt immer über „Verloren oder defekt …“. Der Assistent steht dafür auch bei geteilten und Breakglass-Keys bereit (dort mit Vier-Augen-Freigabe, falls eingeschaltet) und kennt zusätzlich den Grund „Sonstiges“. Unter der Auswahl Verloren, Defekt, Gestohlen und Sonstiges steht jetzt, was der Grund bedeutet und was danach zu tun ist; bei „Defekt“ ist Ausmustern nicht mehr vorausgewählt. Ausmustern und TAP sind wie bisher abwählbar, so bleibt auch ein reines Sperren möglich. Über die API (`POST /keys/{id}/lock`) lässt sich weiterhin direkt sperren.
+
 ## 0.14.4 · 2026-12-05
 - Neu: „Verloren oder defekt …“ am persönlichen Key: Ein Assistent sperrt den Key (Passkeys in Entra weg), mustert ihn auf Wunsch gleich aus, erzeugt auf Wunsch einen befristeten Zugriffspass (TAP) für die Person und führt danach direkt zur Registrierung des Ersatz-Keys.
 - Neu: Bestandsbestätigung für geteilte und Breakglass-Keys. Am Key unter „Bestätigen …“ einen Link erzeugen (oder per Mail schicken); der Verwahrer bestätigt ohne Anmeldung, dass der Key noch da ist, oder meldet ihn als fehlend. Ein Admin kann auch selbst bestätigen. Neue Erinnerung „Bestandsbestätigung fällig“ (pro Tenant, z. B. alle 90 Tage) und neue Ereignisse für Webhooks und Mail-Alarme.
