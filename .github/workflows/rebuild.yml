@@ -137,7 +137,7 @@ jobs:
           sbom: true
           provenance: mode=max
           push: true
-      - uses: sigstore/cosign-installer@v4
+      - uses: sigstore/cosign-installer@v4.1.4
         if: steps.scan.outputs.need == '1'
       - name: Images signieren (cosign, ohne Schlüssel über GitHub OIDC)
         if: steps.scan.outputs.need == '1'

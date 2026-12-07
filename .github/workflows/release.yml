@@ -190,7 +190,7 @@ jobs:
           sbom: true
           provenance: mode=max
           push: true
-      - uses: sigstore/cosign-installer@v4
+      - uses: sigstore/cosign-installer@v4.1.4
       - name: Images signieren (cosign, ohne Schlüssel über GitHub OIDC)
         # Prüfen: cosign verify <image>@<digest> --certificate-oidc-issuer https://token.actions.githubusercontent.com \
         #   --certificate-identity-regexp '^https://github.com/<owner>/<repo>/\.github/workflows/(release|rebuild)\.yml@'
