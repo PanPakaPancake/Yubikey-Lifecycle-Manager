@@ -8,6 +8,7 @@ import { canStartPreview, PreviewDetails, type Preview } from './Wizard';
 import { BatchProgress, BatchStatusBadge, PersonSearch } from './Batches';
 import { useConfirm } from '../feedback';
 import { locale, tr } from '../i18n';
+import { FixedPinOption, fixedPinProblem, fixedPinValue, noFixedPin, type FixedPinState } from '../fixedPin';
 
 type NextResult =
   | { state: 'ready'; item: BatchItem; profileId: string; preview: Preview; key: KeyInfo }
@@ -51,6 +52,8 @@ export default function BatchRunPage() {
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn' | 'error' | 'info'; text: string; item?: BatchItem }>();
   const [overrides, setOverrides] = useState<string[]>([]);
   const [performReset, setPerformReset] = useState(false);
+  // Feste PIN für den ganzen Durchlauf: bleibt nur im Browser und geht mit jeder Registrierung an den Server.
+  const [fixedPin, setFixedPin] = useState<FixedPinState>(noFixedPin);
   const [job, setJob] = useState<Job>();
   const [forcedItem, setForcedItem] = useState<string>();
   const [adding, setAdding] = useState(false);
@@ -68,10 +71,11 @@ export default function BatchRunPage() {
   const register = useCallback(async (next: Extract<NextResult, { state: 'ready' }>, ov: string[], reset: boolean) => {
     const j = await api.post<Job>(`/api/batches/${id}/items/${next.item.id}/register`, {
       agentId: agent!.id, overrides: ov, performReset: reset, expectedSerialNumber: next.preview.key.serialNumber ?? null,
+      fixedPin: fixedPinValue(fixedPin),
     });
     setJob(j);
     setPhase('running');
-  }, [id, agent]);
+  }, [id, agent, fixedPin]);
 
   const check = useCallback(async (itemId?: string) => {
     if (!agent?.key || checking.current) return;
@@ -86,7 +90,7 @@ export default function BatchRunPage() {
         setCurrent(next);
         setOverrides([]);
         setPerformReset(next.preview.resetPlanned);
-        if (auto && canAutoStart(next.preview)) await register(next, [], false);
+        if (auto && canAutoStart(next.preview) && !fixedPinProblem(fixedPin, next.preview.key.minimumPinLength)) await register(next, [], false);
         else setPhase('confirm');
       } else if (next.state === 'already_done') {
         setMessage({ tone: 'ok', text: tr("Dieser Key ist bereits für {n} registriert. Bitte abziehen und den nächsten Key einstecken.", { n: next.item.userDisplayName ?? next.item.userPrincipalName }), item: next.item });
@@ -104,7 +108,7 @@ export default function BatchRunPage() {
     } finally {
       checking.current = false;
     }
-  }, [agent, id, auto, register, setError]);
+  }, [agent, id, auto, register, setError, fixedPin]);
 
   // Waiting: as soon as a key we have not handled yet is plugged in, find its person.
   useEffect(() => {
@@ -206,9 +210,10 @@ export default function BatchRunPage() {
             {tr("Automatisch starten, wenn ein neuer Key ohne Rückfrage passt (Werkszustand, Profil erfüllt, Person hat noch keinen Key)")}
           </label>
 
+          <FixedPinOption value={fixedPin} onChange={setFixedPin} disabled={phase === 'running'} batch />
           {phase === 'paused' && (
             <div className="actions">
-              <button className="primary" disabled={!agent || batch.counts.pending + batch.counts.failed === 0}
+              <button className="primary" disabled={!agent || batch.counts.pending + batch.counts.failed === 0 || !!fixedPinProblem(fixedPin)}
                 onClick={() => { handled.current = undefined; setMessage(undefined); setPhase('waiting'); }}>
                 {tr("Abarbeiten starten")}
               </button>
@@ -247,8 +252,10 @@ export default function BatchRunPage() {
               <h3 style={{ marginTop: 0 }}>{tr("Für {n} · Profil {profileId}", { n: current.item.userDisplayName ?? current.item.userPrincipalName, profileId: profileName(current.profileId) })}</h3>
               {job?.state === 'Failed' && <ErrorBox error={job.error ?? tr("Registrierung fehlgeschlagen.")} />}
               <PreviewDetails preview={current.preview} overrides={overrides} setOverrides={setOverrides} performReset={performReset} setPerformReset={setPerformReset} />
+              {fixedPin.enabled && fixedPinProblem(fixedPin, current.preview.key.minimumPinLength) && <Info tone="error">{fixedPinProblem(fixedPin, current.preview.key.minimumPinLength)}</Info>}
+              {fixedPin.enabled && !current.preview.willForcePinChange && <Info tone="warn">{tr("Der PIN-Wechsel wird für diesen Key nicht erzwungen. Die Person behält die festgelegte PIN, bis sie sie selbst ändert.")}</Info>}
               <div className="actions">
-                <button className="primary" disabled={busy || !canStartPreview(current.preview, overrides, performReset)}
+                <button className="primary" disabled={busy || !canStartPreview(current.preview, overrides, performReset) || !!fixedPinProblem(fixedPin, current.preview.key.minimumPinLength)}
                   onClick={() => run(() => register(current, overrides, performReset))}>{tr("Registrieren")}</button>
                 <button disabled={busy} onClick={() => { setJob(undefined); void check(current.item.id); }}>{tr("Erneut prüfen")}</button>
                 <button disabled={busy} onClick={() => itemAction(current.item, 'skip')}>{tr("Person überspringen")}</button>

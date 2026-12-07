@@ -238,6 +238,45 @@ public sealed class EndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Single_wizard_can_provide_the_key_with_a_pin_set_by_the_admin()
+    {
+        var tenantId = await OnboardTenantAsync();
+        var device = new SimulatedKeyDevice { SerialNumber = 20_000_009 };
+        var operatorClient = await _app.LoginAsync("op@home.example", PlatformRole.Operator);
+        var (agent, agentId) = await PairAgentAsync(operatorClient, device);
+        await using var _ = agent;
+        var profiles = await Json(await operatorClient.GetAsync($"/api/profiles?tenantId={tenantId}"));
+        var profileId = profiles.EnumerateArray().First(p => p.GetProperty("isDefault").GetBoolean()).GetProperty("id").GetGuid();
+
+        // Zu einfache oder zu kurze PINs werden sofort abgelehnt, bevor am Key etwas passiert.
+        foreach (var bad in new[] { "1234", "123", "111111", " 48207" })
+        {
+            var refused = await operatorClient.PostAsJsonAsync($"/api/tenants/{tenantId}/registrations",
+                new { entraUserId = "u-anna", profileId, agentId, performReset = false, fixedPin = bad });
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            var body = JsonDocument.Parse(await refused.Content.ReadAsStringAsync()).RootElement;
+            Assert.Equal("invalid_pin", body.TryGetProperty("code", out var c) ? c.GetString() : body.GetProperty("error").GetString());
+        }
+        Assert.Null(device.CurrentPin);
+
+        const string pin = "48207";
+        var done = await WaitForJobAsync(operatorClient, await Json(await operatorClient.PostAsJsonAsync($"/api/tenants/{tenantId}/registrations",
+            new { entraUserId = "u-anna", profileId, agentId, performReset = false, expectedSerialNumber = 20_000_009, fixedPin = pin })));
+        AssertSucceeded(done);
+        Assert.Equal(pin, device.CurrentPin);
+        Assert.True(device.ForcePinChangeActive); // Profil erzwingt den Wechsel weiterhin
+        Assert.Equal(HttpStatusCode.OK, (await operatorClient.GetAsync($"/api/pin-letters/{done.GetProperty("pinLetterId").GetGuid()}")).StatusCode);
+
+        // Audit vermerkt die Herkunft der PIN, nie die PIN selbst.
+        await _app.WithDbAsync(async db =>
+        {
+            var details = await db.AuditEntries.Where(a => a.Action == Ylm.Server.Audit.AuditActions.KeyRegistered).Select(a => a.Details).ToListAsync();
+            Assert.Contains(details, d => d != null && d.Contains("SetByAdmin") && d.Contains("\"pinSetByAdmin\":true"));
+            Assert.DoesNotContain(await db.AuditEntries.Select(a => a.Details).ToListAsync(), d => d != null && d.Contains(pin));
+        });
+    }
+
+    [Fact]
     public async Task Sync_imports_self_registered_keys_and_reports()
     {
         var tenantId = await OnboardTenantAsync();

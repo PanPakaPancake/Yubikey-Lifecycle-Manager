@@ -7,6 +7,9 @@ Version als Beschreibung des GitHub-Releases (und damit als "Was ist neu" beim U
 Optional vor dem Stichpunkt: "Neu:", "Verbessert:", "Behoben:" oder "Sicherheit:".
 -->
 
+## 0.14.5 · 2026-12-08
+- Neu: Beim Registrieren lässt sich der Key optional mit einer selbst festgelegten PIN bereitstellen, statt mit der PIN aus dem Profil. Der Haken „Key mit einer festgelegten PIN bereitstellen“ ist standardmäßig aus; die PIN wird zweimal eingegeben und wie jede PIN geprüft (Mindestlänge des Keys, keine Wiederholungen oder Zahlenfolgen). Das geht im Einzel-Wizard, beim geteilten Key (wenn eine neue PIN gesetzt wird) und im Stapel, dort mit einer PIN für alle Keys des Durchlaufs. Der erzwungene PIN-Wechsel aus dem Profil und der PIN-Brief bleiben wie gewohnt. Die PIN wird weder gespeichert noch protokolliert; das Audit-Log vermerkt nur, dass sie vom Admin festgelegt wurde.
+
 ## 0.14.4 · 2026-12-05
 - Neu: „Verloren oder defekt …“ am persönlichen Key: Ein Assistent sperrt den Key (Passkeys in Entra weg), mustert ihn auf Wunsch gleich aus, erzeugt auf Wunsch einen befristeten Zugriffspass (TAP) für die Person und führt danach direkt zur Registrierung des Ersatz-Keys.
 - Neu: Bestandsbestätigung für geteilte und Breakglass-Keys. Am Key unter „Bestätigen …“ einen Link erzeugen (oder per Mail schicken); der Verwahrer bestätigt ohne Anmeldung, dass der Key noch da ist, oder meldet ihn als fehlend. Ein Admin kann auch selbst bestätigen. Neue Erinnerung „Bestandsbestätigung fällig“ (pro Tenant, z. B. alle 90 Tage) und neue Ereignisse für Webhooks und Mail-Alarme.

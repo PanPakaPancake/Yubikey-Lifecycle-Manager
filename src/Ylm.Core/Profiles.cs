@@ -157,7 +157,9 @@ public static class PinGenerator
     public static string? ValidateFixedPin(string pin, int minLength)
     {
         if (pin.Length < Math.Max(minLength, MinLength)) return L.F($"Die PIN muss mindestens {Math.Max(minLength, MinLength)} Zeichen haben.");
-        if (pin.Length > MaxLength) return L.F($"Die PIN darf höchstens {MaxLength} Zeichen haben.");
+        // FIDO2 begrenzt die PIN auf 63 Byte (UTF-8), nicht auf 63 Zeichen.
+        if (pin.Length > MaxLength || Encoding.UTF8.GetByteCount(pin) > MaxLength) return L.F($"Die PIN darf höchstens {MaxLength} Zeichen haben.");
+        if (pin.Any(char.IsControl) || pin != pin.Trim()) return L.T("Die PIN darf keine Steuerzeichen und am Anfang oder Ende keine Leerzeichen enthalten.");
         if (IsTrivial(pin)) return L.T("Die PIN ist zu einfach (Wiederholungen oder Zahlenfolgen).");
         return null;
     }

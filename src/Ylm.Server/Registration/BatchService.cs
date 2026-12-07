@@ -48,7 +48,10 @@ public sealed record UpdateBatchItemRequest(Guid? ProfileId, int? ExpectedSerial
 
 public sealed record BatchNextRequest(Guid AgentId, Guid? ItemId);
 
-public sealed record BatchRegisterRequest(Guid AgentId, List<ViolationCode>? Overrides, bool PerformReset, int? ExpectedSerialNumber);
+public sealed record BatchRegisterRequest(Guid AgentId, List<ViolationCode>? Overrides, bool PerformReset, int? ExpectedSerialNumber, string? FixedPin = null)
+{
+    public override string ToString() => $"BatchRegisterRequest {{ AgentId = {AgentId}, FixedPin = {(FixedPin is null ? "null" : "***")} }}";
+}
 
 /// <summary>
 /// Stapelregistrierung (planning 6.3.2, V1.1): a persisted list of people. The admin plugs in one key after the other;
@@ -428,6 +431,7 @@ public sealed class BatchService(
     public async Task<OperationJob> RegisterAsync(RegistrationBatch batch, Guid itemId, PlatformUser actor, BatchRegisterRequest req, IServiceScopeFactory scopes, CancellationToken ct = default)
     {
         EnsureOpen(batch);
+        RegistrationService.ValidateAdminPin(req.FixedPin, null);
         var item = Item(batch, itemId);
         if (item.ExpectedSerialNumber is { } expected && req.ExpectedSerialNumber != expected)
             throw ApiException.Conflict("wrong_key", L.F($"Für diese Person ist Key {expected} vorgesehen."));
@@ -445,7 +449,7 @@ public sealed class BatchService(
         }
         var profileId = item.ProfileId ?? batch.DefaultProfileId;
         return registration.Start(batch.TenantId, actor,
-            new RegistrationRequest(item.EntraUserId, profileId, req.AgentId, req.Overrides, req.PerformReset, req.ExpectedSerialNumber),
+            new RegistrationRequest(item.EntraUserId, profileId, req.AgentId, req.Overrides, req.PerformReset, req.ExpectedSerialNumber, req.FixedPin),
             jobs, scopes, item.Id, jobId);
     }
 

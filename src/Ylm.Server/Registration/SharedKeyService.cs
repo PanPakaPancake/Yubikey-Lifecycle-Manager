@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Ylm.Contracts;
 using Ylm.Core;
@@ -27,7 +26,13 @@ public sealed record SharedRegistrationRequest(
     /// <summary>Aktuelle PIN, wenn Konten zu einem geteilten Key hinzukommen, auf dem schon eine PIN gesetzt ist.</summary>
     string? CurrentPin,
     /// <summary>Freigabe (Vier-Augen) für Breakglass-Keys, wenn der Tenant sie verlangt.</summary>
-    Guid? ApprovalId = null);
+    Guid? ApprovalId = null,
+    /// <summary>Optional: vom Admin festgelegte PIN für einen Key ohne PIN (statt der PIN aus dem Profil).</summary>
+    string? FixedPin = null)
+{
+    // Records geben sonst alle Felder aus, auch die PINs, sobald jemand den Request loggt.
+    public override string ToString() => $"SharedRegistrationRequest {{ ProfileId = {ProfileId}, AgentId = {AgentId}, Usage = {Usage}, Accounts = {EntraUserIds.Count} }}";
+}
 
 public sealed record SharedPreviewUser(string Id, string UserPrincipalName, string? DisplayName, string? Department, bool AccountEnabled, bool AlreadyOnKey);
 
@@ -57,7 +62,6 @@ public sealed class SharedKeyService(
     KeyService keys,
     RegistrationService registration,
     AuditService audit,
-    IDataProtectionProvider dataProtection,
     PinLetterStore letters,
     Microsoft.Extensions.Options.IOptions<YlmOptions> ylmOptions,
     ILogger<SharedKeyService> logger)
@@ -144,6 +148,7 @@ public sealed class SharedKeyService(
         if (ids.Count == 0) throw ApiException.BadRequest("no_users", L.T("Bitte mindestens ein Konto auswählen."));
         if (ids.Count > MaxAccounts) throw ApiException.BadRequest("too_many", L.F($"Höchstens {MaxAccounts} Konten pro Vorgang."));
         if (string.IsNullOrWhiteSpace(req.Custodian)) throw ApiException.BadRequest("custodian_required", L.T("Bei geteilten Keys ist der Verwahrer Pflicht."));
+        RegistrationService.ValidateAdminPin(req.FixedPin, null);
         var job = jobs.Add(new OperationJob { UserId = actor.Id, TenantId = tenantId, Kind = "shared_registration", TotalSteps = 4 + ids.Count });
         var clean = req with { EntraUserIds = ids, Custodian = req.Custodian.Trim() };
         _ = Task.Run(async () =>
@@ -197,6 +202,7 @@ public sealed class SharedKeyService(
             var users = new List<GraphUser>();
             foreach (var id in req.EntraUserIds)
                 users.Add(await graph.GetUserAsync(id, ct) ?? throw ApiException.NotFound(L.F($"Konto {id}")));
+            if (!key.PinIsSet || req.PerformReset || profile.FactoryResetBeforeRegistration) RegistrationService.ValidateAdminPin(req.FixedPin, key);
             var existing = key.SerialNumber is { } serial ? await keys.FindBySerialAsync(serial, ct) : null;
             var eval = WithoutPinOnSharedKey(registration.Evaluate(tenant, profile, key), existing, existing?.Registrations.Where(r => r.RemovedAt is null).ToList() ?? [], tenantId);
             var overrides = req.Overrides ?? [];
@@ -236,9 +242,8 @@ public sealed class SharedKeyService(
             var newPin = !key.PinIsSet;
             if (newPin)
             {
-                pin = profile.PinStrategy == PinStrategy.Fixed
-                    ? dataProtection.CreateProtector(RegistrationService.FixedPinPurpose).Unprotect(profile.FixedPinProtected ?? throw ApiException.Conflict("profile_invalid", L.T("Im Profil ist keine feste PIN hinterlegt.")))
-                    : PinGenerator.Generate(Math.Max(profile.PinLength, key.MinimumPinLength ?? PinGenerator.MinLength));
+                RegistrationService.ValidateAdminPin(req.FixedPin, key);
+                pin = registration.ChoosePin(profile, key, req.FixedPin);
                 var setPin = await agents.CallAsync(agent, (c, t) => c.SetPin(new SetPinRequest { ExpectedSerialNumber = key.SerialNumber, NewPin = pin }, t), TimeSpan.FromSeconds(30), ct);
                 if (!setPin.Success) throw ApiException.Conflict(setPin.ErrorCode ?? "set_pin_failed", L.F($"PIN konnte nicht gesetzt werden: {setPin.Error}"));
             }
@@ -307,7 +312,7 @@ public sealed class SharedKeyService(
                 audit.Add(actor, AuditActions.KeyRegistered, tenantId, inv.Id, user.UserPrincipalName, new
                 {
                     serial = key.SerialNumber, firmware = key.FirmwareVersion, model = key.Model, profile = profile.Name, usage = req.Usage.ToString(), custodian = req.Custodian,
-                    pinStrategy = newPin ? profile.PinStrategy.ToString() : "existing", reset, entraMethodId = method.Id, agent = agent.MachineName, approval = approval?.Id,
+                    pinStrategy = newPin ? RegistrationService.PinSource(profile, req.FixedPin) : "existing", pinSetByAdmin = newPin && !string.IsNullOrEmpty(req.FixedPin), reset, entraMethodId = method.Id, agent = agent.MachineName, approval = approval?.Id,
                 });
                 await BatchRequestService.CompleteForUserAsync(db, audit, tenantId, user.Id, inv.Id, key.SerialNumber, actor, ct);
                 await db.SaveChangesAsync(ct);
