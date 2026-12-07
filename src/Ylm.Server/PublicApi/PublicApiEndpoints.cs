@@ -199,7 +199,7 @@ public static class PublicApiEndpoints
             await keys.LockAsync(key, body.Reason, body.Note, ApiScopes.Actor(p));
             return TypedResults.Ok(Map(key));
         }).WithSummary("Key sperren")
-          .WithDescription("Wie „Sperren“ in der Oberfläche, z. B. wenn ein Ticket einen Verlust meldet: entfernt die Passkeys des Keys in Entra und setzt den Status auf gesperrt. reason: Lost, Defective, Stolen, Other. Lässt sich über die API nicht rückgängig machen. Aktive Breakglass-Keys lehnt die API ab (409 approval_required), sie brauchen die Vier-Augen-Freigabe in der Oberfläche.")
+          .WithDescription("Wie der Assistent „Verloren oder defekt“ in der Oberfläche (ohne Ausmustern und TAP), z. B. wenn ein Ticket einen Verlust meldet: entfernt die Passkeys des Keys in Entra und setzt den Status auf gesperrt. reason: Lost, Defective, Stolen, Other. Lässt sich über die API nicht rückgängig machen. Aktive Breakglass-Keys lehnt die API ab (409 approval_required), sie brauchen die Vier-Augen-Freigabe in der Oberfläche.")
           .RequireScope(ApiScopes.KeysLock);
 
         app.MapGroup("/api/v1").RequireAuthorization("ApiKey").WithGroupName(GroupName).WithTags("Stapel").MapBatchApi(ScopeAsync);
