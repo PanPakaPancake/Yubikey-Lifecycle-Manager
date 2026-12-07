@@ -27,7 +27,7 @@ export default function KeyDetailPage() {
   const { me } = useAuth();
   // Partnerlager: nur globale Felder.
   const { data: fields } = useApi<CustomField[]>(key ? (key.tenantId ? `/api/tenants/${key.tenantId}/fields` : '/api/fields') : null, [key?.id, key?.tenantId]);
-  const [modal, setModal] = useState<'lock' | 'retire' | 'reset' | 'edit' | 'toPartner' | 'assign' | 'delete' | 'sheet' | 'usage' | 'replace' | 'custody' | null>(null);
+  const [modal, setModal] = useState<'retire' | 'reset' | 'edit' | 'toPartner' | 'assign' | 'delete' | 'sheet' | 'usage' | 'replace' | 'custody' | null>(null);
   // Vier-Augen bei Breakglass-Keys: genutzte Freigabe für Sperren/Zurücksetzen, offener Antrag im Dialog.
   const [approvalId, setApprovalId] = useState<string>();
   const [ask, setAsk] = useState<{ action: RemovalAction; registration?: Registration }>();
@@ -66,8 +66,7 @@ export default function KeyDetailPage() {
             && key.registrations.every((r) => r.removedAt) && <button onClick={() => setModal('toPartner')}>{tr("Ins Partnerlager")}</button>}
           {key.usage === 'Breakglass' && <button onClick={() => setModal('sheet')}>{tr("Breakglassliste erstellen")}</button>}
           {key.tenantId && key.status !== 'Retired' && can('RegisterKeys') && <button onClick={() => setModal('usage')}>{tr("Nutzung ändern …")}</button>}
-          {can('LockKeys') && key.nextStates.includes('Locked') && key.usage === 'Personal' && <button className="danger" onClick={() => gate('Lock', (a) => { setApprovalId(a); setModal('replace'); })}>{tr("Verloren oder defekt …")}</button>}
-          {can('LockKeys') && key.nextStates.includes('Locked') && <button className="danger" onClick={() => gate('Lock', (a) => { setApprovalId(a); setModal('lock'); })}>{tr("Sperren")}</button>}
+          {can('LockKeys') && key.nextStates.includes('Locked') && <button className="danger" onClick={() => gate('Lock', (a) => { setApprovalId(a); setModal('replace'); })}>{tr("Verloren oder defekt …")}</button>}
           {can('ResetKeys') && key.nextStates.includes('InStock') && key.serialNumber && <button onClick={() => gate('Reset', (a) => { setApprovalId(a); setModal('reset'); })}>{tr("Zurücksetzen …")}</button>}
           {can('RetireKeys') && key.nextStates.includes('Retired') && <button className="danger" onClick={() => setModal('retire')}>{tr("Ausmustern …")}</button>}
           {can('ManageInventory') && (key.status === 'InStock' || key.status === 'Retired') && key.registrations.every((r) => r.removedAt) && <button className="danger" onClick={() => setModal('delete')}>{tr("Löschen …")}</button>}
@@ -149,7 +148,6 @@ export default function KeyDetailPage() {
       {modal === 'delete' && <DeleteModal keyItem={key} onClose={() => setModal(null)} />}
       {modal === 'custody' && <CustodyModal keyItem={key} onClose={() => setModal(null)} onChanged={reload} />}
       {modal === 'replace' && <ReplaceKeyModal keyItem={key} approvalId={approvalId} onClose={() => setModal(null)} onChanged={reload} />}
-      {modal === 'lock' && <LockModal keyItem={key} approvalId={approvalId} onClose={() => setModal(null)} onDone={() => { reload(); setModal(null); }} />}
       {modal === 'retire' && <RetireModal keyItem={key} onClose={() => setModal(null)} onDone={() => { reload(); setModal(null); }} />}
       {modal === 'reset' && <ResetModal keyItem={key} approvalId={approvalId} onClose={() => { setModal(null); reload(); }} />}
       {modal === 'sheet' && <BreakglassSheetModal context={{ tenantName: key.tenantName, serialNumber: key.serialNumber, custodian: key.custodian, accounts: active }} onClose={() => setModal(null)} />}
@@ -283,25 +281,6 @@ function UsageModal({ keyItem, info, onClose, onDone, onChanged }: {
       {pending && <Info>{tr("Ihr Antrag wartet darauf, dass ein zweiter Admin mit dem Recht „Breakglass freigeben“ ihn unter")} <Link to="/approvals">{tr("Freigaben")}</Link> {tr("freigibt. Danach können Sie die Aktion 24 Stunden lang einmal ausführen.")}
         <div className="small muted">{tr("Beantragt {requestedAt} · Grund: {reason}", { requestedAt: fmtDate(pending.requestedAt), reason: pending.reason })}</div></Info>}
       {usable && <Info tone="ok">{tr("Freigegeben von {decidedByName}, gültig bis {validUntil}.", { decidedByName: usable.decidedByName, validUntil: fmtDate(usable.validUntil) })}</Info>}
-      <ErrorBox error={error} />
-    </Modal>
-  );
-}
-
-function LockModal({ keyItem, approvalId, onClose, onDone }: { keyItem: YubiKey; approvalId?: string; onClose: () => void; onDone: (k: YubiKey) => void }) {
-  const [reason, setReason] = useState('Lost');
-  const [note, setNote] = useState('');
-  const { busy, error, run } = useAction();
-  const go = () => run(async () => onDone(await api.post<YubiKey>(`/api/keys/${keyItem.id}/lock`, { reason, note: note || null, approvalId })));
-  return (
-    <Modal title={tr("Key sperren")} onClose={onClose} footer={<><button onClick={onClose}>{tr("Abbrechen")}</button><button className="danger" disabled={busy} onClick={go}>{tr("Sperren")}</button></>}>
-      <Info tone="warn">{tr("Die Passkey-Registrierung wird sofort in Entra ID entfernt. Die Person kann sich mit diesem Key nicht mehr anmelden.")}</Info>
-      <Field label={tr("Grund")}>
-        <select value={reason} onChange={(e) => setReason(e.target.value)}>
-          {Object.entries(lockReasons).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-      </Field>
-      <Field label={tr("Notiz (optional)")}><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} /></Field>
       <ErrorBox error={error} />
     </Modal>
   );
