@@ -10,6 +10,7 @@ import { JobProgress } from './KeyDetail';
 import { BreakglassSheetModal } from './BreakglassSheet';
 import { KeyStep, ProfileStep, type EntraUser, type Violation } from './Wizard';
 import { tr } from '../i18n';
+import { FixedPinOption, fixedPinProblem, fixedPinValue, noFixedPin, type FixedPinState } from '../fixedPin';
 
 interface SharedPreview {
   key: KeyInfo; violations: Violation[]; resetRequired: boolean; resetPlanned: boolean; willForcePinChange: boolean;
@@ -40,6 +41,7 @@ export default function SharedWizardPage() {
   const [overrides, setOverrides] = useState<string[]>([]);
   const [performReset, setPerformReset] = useState(false);
   const [currentPin, setCurrentPin] = useState('');
+  const [fixedPin, setFixedPin] = useState<FixedPinState>(noFixedPin);
   const [approvalId, setApprovalId] = useState('');
   const [job, setJob] = useState<Job>();
   const { busy, error, run, setError } = useAction();
@@ -52,7 +54,7 @@ export default function SharedWizardPage() {
   }, 1000, job?.state === 'Running');
 
   const restart = () => {
-    setStep(0); setAccounts([]); setPreview(undefined); setOverrides([]); setPerformReset(false); setCurrentPin(''); setApprovalId(''); setJob(undefined); setError(undefined);
+    setStep(0); setAccounts([]); setPreview(undefined); setOverrides([]); setPerformReset(false); setCurrentPin(''); setFixedPin(noFixedPin); setApprovalId(''); setJob(undefined); setError(undefined);
   };
 
   const loadPreview = () => run(async () => {
@@ -67,6 +69,7 @@ export default function SharedWizardPage() {
     const j = await api.post<Job>(`/api/tenants/${tenantId}/shared-registrations`, {
       entraUserIds: accounts.map((a) => a.id), profileId, agentId, usage, custodian, overrides, performReset,
       expectedSerialNumber: preview?.key.serialNumber ?? null, currentPin: currentPin || null, approvalId: approvalId || null,
+      fixedPin: newPin ? fixedPinValue(fixedPin) : null,
     });
     setJob(j);
     setStep(3);
@@ -74,8 +77,10 @@ export default function SharedWizardPage() {
 
   const blocking = preview ? preview.violations.filter((v) => !(v.resolvedByReset && performReset) && !overrides.includes(v.code)) : [];
   const pinMissing = !!preview && preview.needsCurrentPin && !performReset && currentPin.length < 4;
+  // Neue PIN nur bei einem Key ohne PIN oder mit Werksreset; sonst bleibt die PIN des geteilten Keys.
+  const newPin = !!preview && (!preview.needsCurrentPin || performReset);
   const approvalMissing = !!preview && preview.approvalRequired && !approvalId;
-  const canStart = !!preview && blocking.length === 0 && (performReset || preview.problems.length === 0) && !pinMissing && !approvalMissing;
+  const canStart = !!preview && blocking.length === 0 && (performReset || preview.problems.length === 0) && !pinMissing && !approvalMissing && !(newPin && fixedPinProblem(fixedPin, preview.key.minimumPinLength));
 
   return (
     <>
@@ -164,6 +169,7 @@ export default function SharedWizardPage() {
                 </label>
               )}
               {performReset && <Info tone="error"><strong>{tr("Achtung:")}</strong> {tr("Der Reset löscht alle Passkeys auf dem Key unwiderruflich; vorhandene Konten werden auch in Entra entfernt.")}</Info>}
+              {newPin && <FixedPinOption value={fixedPin} onChange={setFixedPin} minLength={preview.key.minimumPinLength} forcePinChange={preview.willForcePinChange} />}
               {preview.approvalRequired && (
                 <ApprovalBox tenantId={tenantId} accounts={accounts} custodian={custodian} approvals={preview.approvals} approvalId={approvalId} setApprovalId={setApprovalId} onRequested={loadPreview} />
               )}

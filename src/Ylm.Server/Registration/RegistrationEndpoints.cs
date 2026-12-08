@@ -26,6 +26,7 @@ public static class RegistrationEndpoints
         {
             var user = await cu.RequireTenantAsync(tenantId, Permission.RegisterKeys);
             await protection.EnsureAllowedAsync(db, graphs, tenantId, user, [body.EntraUserId]);
+            RegistrationService.ValidateAdminPin(body.FixedPin, null);
             var job = reg.Start(tenantId, user, body, jobs, scopes);
             return Results.Accepted($"/api/jobs/{job.Id}", job.ToDto());
         });

@@ -142,7 +142,7 @@ public sealed class BatchTests : IAsyncLifetime
         var dup = await operatorClient.PostAsJsonAsync($"/api/batches/{batchId}/items", new { items = new[] { Input(list[0]) } });
         Assert.Equal(HttpStatusCode.BadRequest, dup.StatusCode);
 
-        async Task<JsonElement> RegisterNextAsync(string expectedUser)
+        async Task<JsonElement> RegisterNextAsync(string expectedUser, string? fixedPin = null)
         {
             var next = await Json(await operatorClient.PostAsJsonAsync($"/api/batches/{batchId}/next", new { agentId }));
             Assert.Equal("ready", next.GetProperty("state").GetString());
@@ -150,14 +150,16 @@ public sealed class BatchTests : IAsyncLifetime
             Assert.Equal(expectedUser, item.GetProperty("entraUserId").GetString());
             var serial = next.GetProperty("preview").GetProperty("key").GetProperty("serialNumber").GetInt32();
             var job = await Json(await operatorClient.PostAsJsonAsync($"/api/batches/{batchId}/items/{item.GetProperty("id").GetGuid()}/register",
-                new { agentId, overrides = Array.Empty<string>(), performReset = false, expectedSerialNumber = serial }));
+                new { agentId, overrides = Array.Empty<string>(), performReset = false, expectedSerialNumber = serial, fixedPin }));
             var done = await WaitForJobAsync(operatorClient, job);
             Assert.True(done.GetProperty("state").GetString() == "Succeeded", done.GetRawText());
             return done;
         }
 
         // 1st key: next open person without a fixed key (Anna).
-        await RegisterNextAsync("u-anna");
+        // Feste PIN aus dem Durchlauf statt der zufälligen Profil-PIN.
+        await RegisterNextAsync("u-anna", "48207");
+        Assert.Equal("48207", device.CurrentPin);
         var same = await Json(await operatorClient.PostAsJsonAsync($"/api/batches/{batchId}/next", new { agentId }));
         Assert.Equal("already_done", same.GetProperty("state").GetString());
 

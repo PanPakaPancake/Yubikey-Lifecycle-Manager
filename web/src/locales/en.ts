@@ -2464,6 +2464,21 @@ const en: Record<string, string> = {
   "Neustart": "Restart",
   "besser später": "better later",
   "{jobs} laufende Vorgänge, {letters} PIN-Briefe noch nicht heruntergeladen. Die nächtlichen Sicherheitsupdates warten darauf bis zu 4 Stunden.": "{jobs} running operations, {letters} PIN letters not downloaded yet. The nightly security updates wait up to 4 hours for them.",
+  // fixedPin.tsx
+  "Die PIN muss mindestens {min} Zeichen haben.": "The PIN must have at least {min} characters.",
+  "Die PIN darf höchstens 63 Zeichen haben.": "The PIN may have at most 63 characters.",
+  "Die PIN darf am Anfang oder Ende keine Leerzeichen enthalten.": "The PIN must not start or end with a space.",
+  "Die PIN ist zu einfach (Wiederholungen oder Zahlenfolgen).": "The PIN is too simple (repetitions or sequences).",
+  "Die beiden PINs stimmen nicht überein.": "The two PINs do not match.",
+  "Alle Keys dieses Durchlaufs mit einer festgelegten PIN bereitstellen": "Provide all keys of this run with a PIN you set",
+  "Key mit einer festgelegten PIN bereitstellen": "Provide the key with a PIN you set",
+  "Statt der PIN aus dem Profil. Ohne Haken bleibt es bei der Profileinstellung (in der Regel eine zufällige PIN).": "Instead of the PIN from the profile. Unticked, the profile setting applies (usually a random PIN).",
+  "PIN wiederholen": "Repeat PIN",
+  "PIN anzeigen": "Show PIN",
+  "Mindestens {min} Zeichen, keine Wiederholungen oder Zahlenfolgen. Die PIN wird nicht gespeichert und nicht protokolliert; sie steht wie gewohnt im PIN-Brief. Das Audit-Log vermerkt nur, dass die PIN festgelegt wurde.": "At least {min} characters, no repetitions or sequences. The PIN is neither stored nor logged; it appears in the PIN letter as usual. The audit log only records that the PIN was set by an admin.",
+  "Sie gilt nur in diesem Browserfenster; nach dem Neuladen bitte erneut eingeben.": "It only lives in this browser window; enter it again after reloading.",
+  "Der PIN-Wechsel wird für diesen Key nicht erzwungen. Die Person behält die festgelegte PIN, bis sie sie selbst ändert.": "A PIN change is not enforced for this key. The person keeps the PIN you set until they change it themselves.",
+  "Ist im Profil „PIN-Wechsel erzwingen“ aktiv und kann der Key das (ab Firmware 5.7), muss die Person die PIN bei der ersten Verwendung ändern.": "If the profile has “Enforce PIN change” on and the key supports it (firmware 5.7 or later), the person must change the PIN on first use.",
 };
 
 export default en;

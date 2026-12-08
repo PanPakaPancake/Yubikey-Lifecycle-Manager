@@ -6,6 +6,7 @@ import { JobProgress } from './KeyDetail';
 import { RegisterModes } from '../register';
 import { ChooseTenant, useTenant } from '../tenant';
 import { tr } from '../i18n';
+import { FixedPinOption, fixedPinProblem, fixedPinValue, noFixedPin, type FixedPinState } from '../fixedPin';
 
 export interface EntraUser { id: string; userPrincipalName: string; displayName?: string; mail?: string; department?: string; accountEnabled: boolean; activeKeys: number; entraPasskeys?: { displayName?: string; model?: string; isYubiKey: boolean }[] | null }
 export interface Violation { code: string; message: string; canOverride: boolean; resolvedByReset: boolean }
@@ -32,6 +33,7 @@ export default function WizardPage() {
   const [preview, setPreview] = useState<Preview>();
   const [overrides, setOverrides] = useState<string[]>([]);
   const [performReset, setPerformReset] = useState(false);
+  const [fixedPin, setFixedPin] = useState<FixedPinState>(noFixedPin);
   const [job, setJob] = useState<Job>();
   const { busy, error, run, setError } = useAction();
 
@@ -43,7 +45,7 @@ export default function WizardPage() {
   }, 1000, job?.state === 'Running');
 
   const restart = () => {
-    setStep(0); setUser(undefined); setPreview(undefined); setOverrides([]); setPerformReset(false); setJob(undefined); setError(undefined);
+    setStep(0); setUser(undefined); setPreview(undefined); setOverrides([]); setPerformReset(false); setFixedPin(noFixedPin); setJob(undefined); setError(undefined);
   };
 
   // Group level: a profile assigned to one of the person's groups is preselected.
@@ -69,12 +71,13 @@ export default function WizardPage() {
   const start = () => run(async () => {
     const j = await api.post<Job>(`/api/tenants/${tenantId}/registrations`, {
       entraUserId: user!.id, profileId, agentId, overrides, performReset, expectedSerialNumber: preview?.key.serialNumber ?? null,
+      fixedPin: fixedPinValue(fixedPin),
     });
     setJob(j);
     setStep(3);
   });
 
-  const canStart = !!preview && canStartPreview(preview, overrides, performReset);
+  const canStart = !!preview && canStartPreview(preview, overrides, performReset) && !fixedPinProblem(fixedPin, preview.key.minimumPinLength);
 
   return (
     <>
@@ -96,6 +99,7 @@ export default function WizardPage() {
           {preview && (
             <div style={{ marginTop: 16 }}>
               <PreviewDetails preview={preview} overrides={overrides} setOverrides={setOverrides} performReset={performReset} setPerformReset={setPerformReset} />
+              <FixedPinOption value={fixedPin} onChange={setFixedPin} minLength={preview.key.minimumPinLength} forcePinChange={preview.willForcePinChange} />
               <button className="primary" disabled={!canStart || busy} onClick={start}>{tr("Registrierung starten")}</button>
             </div>
           )}

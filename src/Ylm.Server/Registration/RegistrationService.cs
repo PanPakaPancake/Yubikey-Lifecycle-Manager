@@ -17,7 +17,12 @@ namespace Ylm.Server.Registration;
 
 public sealed record RegistrationPreviewRequest(string EntraUserId, Guid ProfileId, Guid AgentId);
 
-public sealed record RegistrationRequest(string EntraUserId, Guid ProfileId, Guid AgentId, List<ViolationCode>? Overrides, bool PerformReset, int? ExpectedSerialNumber);
+/// <param name="FixedPin">Optional: PIN, die der Admin im Wizard festlegt, statt der PIN aus dem Profil. Wird nirgends gespeichert oder protokolliert.</param>
+public sealed record RegistrationRequest(string EntraUserId, Guid ProfileId, Guid AgentId, List<ViolationCode>? Overrides, bool PerformReset, int? ExpectedSerialNumber, string? FixedPin = null)
+{
+    // Records geben sonst alle Felder aus, auch die PIN, sobald jemand den Request loggt.
+    public override string ToString() => $"RegistrationRequest {{ EntraUserId = {EntraUserId}, ProfileId = {ProfileId}, AgentId = {AgentId}, FixedPin = {(FixedPin is null ? "null" : "***")} }}";
+}
 
 public sealed record RegistrationPreview(
     KeyInfo Key,
@@ -43,6 +48,30 @@ public sealed class RegistrationService(
     ILogger<RegistrationService> logger)
 {
     public const string FixedPinPurpose = "Ylm.Profile.FixedPin";
+
+    /// <summary>
+    /// Prüft eine im Wizard festgelegte PIN gegen die Regeln (FIDO2, Mindestlänge des Keys, keine trivialen Folgen).
+    /// Leer oder null heißt: keine feste PIN gewählt.
+    /// </summary>
+    public static void ValidateAdminPin(string? pin, KeyInfo? key)
+    {
+        if (string.IsNullOrEmpty(pin)) return;
+        if (PinGenerator.ValidateFixedPin(pin, key?.MinimumPinLength ?? PinGenerator.MinLength) is { } error)
+            throw ApiException.BadRequest("invalid_pin", error);
+    }
+
+    /// <summary>Die PIN für einen neuen Key: vom Admin festgelegt, sonst feste Profil-PIN, sonst zufällig.</summary>
+    public string ChoosePin(RegistrationProfile profile, KeyInfo key, string? adminPin)
+    {
+        if (!string.IsNullOrEmpty(adminPin)) return adminPin;
+        return profile.PinStrategy == PinStrategy.Fixed
+            ? dataProtection.CreateProtector(FixedPinPurpose).Unprotect(profile.FixedPinProtected ?? throw ApiException.Conflict("profile_invalid", L.T("Im Profil ist keine feste PIN hinterlegt.")))
+            : PinGenerator.Generate(Math.Max(profile.PinLength, key.MinimumPinLength ?? PinGenerator.MinLength));
+    }
+
+    /// <summary>Für das Audit-Log: woher die PIN kam (nie die PIN selbst).</summary>
+    public static string PinSource(RegistrationProfile profile, string? adminPin) =>
+        string.IsNullOrEmpty(adminPin) ? profile.PinStrategy.ToString() : "SetByAdmin";
 
     public static async Task<RegistrationProfile> LoadProfileAsync(YlmDbContext db, Guid tenantId, Guid profileId, CancellationToken ct = default) =>
         await db.Profiles.FirstOrDefaultAsync(p => p.Id == profileId && (p.TenantId == tenantId || p.TenantId == null), ct)
@@ -141,6 +170,8 @@ public sealed class RegistrationService(
             var key = await agents.ReadKeyAsync(agent, ct) ?? throw ApiException.Conflict("no_key", L.T("Am Agent ist kein YubiKey eingesteckt."));
             if (req.ExpectedSerialNumber is { } expected && key.SerialNumber != expected)
                 throw ApiException.Conflict("key_changed", L.T("Es steckt ein anderer Key als in der Vorschau. Bitte den Wizard neu starten."));
+            // Feste PIN vor dem Werksreset prüfen: Ein Tippfehler soll keinen Key zurücksetzen.
+            ValidateAdminPin(req.FixedPin, key);
             var user = await graph.GetUserAsync(req.EntraUserId, ct) ?? throw ApiException.NotFound(L.T("Person"));
             var eval = Evaluate(tenant, profile, key);
             var overrides = req.Overrides ?? [];
@@ -176,9 +207,8 @@ public sealed class RegistrationService(
             // 4. PIN setzen
             stage = "pin";
             Step(job, agent, 3, L.T("PIN wird gesetzt"));
-            var pin = profile.PinStrategy == PinStrategy.Fixed
-                ? dataProtection.CreateProtector(FixedPinPurpose).Unprotect(profile.FixedPinProtected ?? throw ApiException.Conflict("profile_invalid", L.T("Im Profil ist keine feste PIN hinterlegt.")))
-                : PinGenerator.Generate(Math.Max(profile.PinLength, key.MinimumPinLength ?? PinGenerator.MinLength));
+            if (req.FixedPin is { Length: > 0 }) ValidateAdminPin(req.FixedPin, key); // Key kann nach dem Reset eine andere Mindestlänge melden
+            var pin = ChoosePin(profile, key, req.FixedPin);
             var setPin = await agents.CallAsync(agent, (c, t) => c.SetPin(new SetPinRequest { ExpectedSerialNumber = key.SerialNumber, NewPin = pin }, t), TimeSpan.FromSeconds(30), ct);
             if (!setPin.Success) throw ApiException.Conflict(setPin.ErrorCode ?? "set_pin_failed", L.F($"PIN konnte nicht gesetzt werden: {setPin.Error}"));
 
@@ -264,7 +294,7 @@ public sealed class RegistrationService(
             audit.Add(actor, AuditActions.KeyRegistered, tenantId, inv.Id, user.UserPrincipalName, new
             {
                 serial = key.SerialNumber, firmware = key.FirmwareVersion, model = key.Model, profile = profile.Name,
-                pinStrategy = profile.PinStrategy.ToString(), pinChangeForced = forced, reset, overrides = overridden.Select(o => o.Code.ToString()),
+                pinStrategy = PinSource(profile, req.FixedPin), pinSetByAdmin = !string.IsNullOrEmpty(req.FixedPin), pinChangeForced = forced, reset, overrides = overridden.Select(o => o.Code.ToString()),
                 entraMethodId = method.Id, agent = agent.MachineName,
             });
             await BatchRequestService.CompleteForUserAsync(db, audit, tenantId, user.Id, inv.Id, key.SerialNumber, actor, ct);
